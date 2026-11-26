@@ -59,6 +59,41 @@ def create_use_case(
     return new_case
 
 
+# Temporary assessment storage
+assessments = {}
+
+
+@mcp.tool()
+def save_assessment(
+    use_case_id: str,
+    risk_level: str,
+    findings: list[str],
+    legal_references: list[str]
+) -> dict:
+    """Save a preliminary compliance assessment."""
+
+    if use_case_id not in use_cases:
+        raise ValueError("Use case not found")
+
+    from datetime import datetime, timezone
+
+    assessment_id = f"AS-{uuid4().hex[:12]}"
+
+    assessment = {
+        "assessment_id": assessment_id,
+        "use_case_id": use_case_id,
+        "risk_level": risk_level,
+        "findings": findings,
+        "legal_references": legal_references,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "status": "pending_human_review"
+    }
+
+    assessments[assessment_id] = assessment
+
+    return assessment
+
+
 if __name__ == "__main__":
     mcp.run(
         transport="streamable-http",
