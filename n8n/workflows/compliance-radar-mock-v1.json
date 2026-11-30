@@ -1,0 +1,94 @@
+{
+  "name": "AI Compliance Radar – lokale Mock-Demo v1",
+  "nodes": [
+    {
+      "id": "deaf5ad2-002d-5aa7-9370-cb7ff30157ef",
+      "name": "Manueller Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "4acab99c-040d-5c2e-975a-85b35e6b6ef4",
+      "name": "MCP simulieren",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ],
+      "parameters": {
+        "jsCode": "return [{ json: {\n  mode: 'mock',\n  use_case: {\n    case_id: 'demo-n8n-01',\n    department: 'HR',\n    title: 'Bewerbungen vorsortieren',\n    description: 'Ein fiktives Unternehmen nutzt KI zur Vorsortierung von Bewerbungen.',\n  },\n} }];"
+      }
+    },
+    {
+      "id": "b4b84fd8-297e-5710-bafa-f07da5b8dae9",
+      "name": "PostgreSQL simulieren",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const input = $input.first().json;\nreturn [{ json: {\n  ...input,\n  sources: [{\n    source_id: 'mock-source-01',\n    title: 'Fiktive Quelle für den Test',\n    excerpt: 'Dieser Platzhalter dient ausschließlich zum Testen des Datenflusses.',\n  }],\n} }];"
+      }
+    },
+    {
+      "id": "ee88a075-e26b-5af2-8e05-89d2e43850e3",
+      "name": "Ollama simulieren",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const { mode, use_case, sources } = $input.first().json;\nreturn [{ json: {\n  mode,\n  case_id: use_case.case_id,\n  status: 'needs_human_review',\n  summary: 'Simulierte Antwort für: ' + use_case.title,\n  checklist: ['Einsatzzweck dokumentieren', 'Menschliche Prüfung einplanen'],\n  source_ids: sources.map(source => source.source_id),\n} }];"
+      }
+    }
+  ],
+  "connections": {
+    "Manueller Start": {
+      "main": [
+        [
+          {
+            "node": "MCP simulieren",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MCP simulieren": {
+      "main": [
+        [
+          {
+            "node": "PostgreSQL simulieren",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "PostgreSQL simulieren": {
+      "main": [
+        [
+          {
+            "node": "Ollama simulieren",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false
+}
