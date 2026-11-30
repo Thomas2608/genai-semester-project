@@ -1,8 +1,12 @@
 
 import os
 import psycopg
-from psycopg.rows import dict_row
 
+from psycopg.rows import dict_row
+from psycopg.types.json import Jsonb
+
+
+# DATABASE CONNECTION
 
 def get_connection():
     """Establish a connection to the PostgreSQL database."""
@@ -18,10 +22,14 @@ def get_connection():
     )
 
 
+# TOOL 1 - READ ALL USE CASES
+
 def fetch_use_cases():
     """Retrieve all AI use cases from PostgreSQL."""
+
     with get_connection() as conn:
         conn.read_only = True
+
         with conn.cursor() as cur:
             cur.execute("""
                 SELECT case_id AS id,
@@ -33,13 +41,18 @@ def fetch_use_cases():
                 FROM radar.use_cases
                 ORDER BY case_id
             """)
+
             return cur.fetchall()
 
 
+# TOOL 2 - READ SINGLE USE CASE
+
 def fetch_use_case(use_case_id: str):
     """Retrieve a specific AI use case from PostgreSQL."""
+
     with get_connection() as conn:
         conn.read_only = True
+
         with conn.cursor() as cur:
             cur.execute("""
                 SELECT case_id AS id,
@@ -51,10 +64,11 @@ def fetch_use_case(use_case_id: str):
                 FROM radar.use_cases
                 WHERE case_id = %s
             """, (use_case_id,))
+
             return cur.fetchone()
 
 
-
+# TOOL 3 - INSERT USE CASE
 
 def insert_use_case(
     use_case_id: str,
@@ -64,8 +78,6 @@ def insert_use_case(
     description: str
 ):
     """Insert a new AI use case into PostgreSQL."""
-
-    from psycopg.types.json import Jsonb
 
     with get_connection() as conn:
         with conn.cursor() as cur:
@@ -88,3 +100,61 @@ def insert_use_case(
             ))
 
             return cur.fetchone()
+
+
+# TOOL 4 - INSERT ASSESSMENT
+
+def insert_assessment(
+    use_case_id: str,
+    input_snapshot: dict,
+    model_name: str,
+    report: dict,
+    passage_ids: list[int]
+):
+    """Save an assessment and its legal sources."""
+
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+
+            # Save assessment
+
+            cur.execute("""
+                INSERT INTO radar.assessment_runs
+                    (case_id, input_snapshot,
+                     model_name, report)
+                VALUES (%s, %s, %s, %s)
+                RETURNING run_id,
+                          case_id,
+                          model_name,
+                          report,
+                          created_at
+            """, (
+                use_case_id,
+                Jsonb(input_snapshot),
+                model_name,
+                Jsonb(report)
+            ))
+
+            assessment = cur.fetchone()
+
+            # Link legal source passages
+
+            for passage_id in dict.fromkeys(passage_ids):
+                cur.execute("""
+                    INSERT INTO radar.assessment_sources
+                        (run_id, passage_id)
+                    VALUES (%s, %s)
+                """, (
+                    assessment["run_id"],
+                    passage_id
+                ))
+
+            assessment["passage_ids"] = list(
+                dict.fromkeys(passage_ids)
+            )
+
+            assessment["created_at"] = (
+                assessment["created_at"].isoformat()
+            )
+
+            return assessment

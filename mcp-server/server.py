@@ -4,8 +4,15 @@ from uuid import uuid4
 from datetime import datetime, timezone
 
 from mcp.server import MCPServer
-from database import fetch_use_cases, fetch_use_case, insert_use_case
+from database import (
+    fetch_use_cases,
+    fetch_use_case,
+    insert_use_case,
+    insert_assessment
+)
 
+
+# STORAGE CONFIGURATION
 
 STORAGE_MODE = os.environ.get("MCP_STORAGE", "memory")
 
@@ -16,7 +23,7 @@ if STORAGE_MODE not in ("memory", "postgres"):
 mcp = MCPServer("AI Compliance Radar")
 
 
-# Temporary storage for local development and testing
+# TEMPORARY LOCAL STORAGE
 
 use_cases = {
     "UC-02": {
@@ -31,7 +38,7 @@ use_cases = {
 assessments = {}
 
 
-# TOOL 1 - READ
+# TOOL 1 - READ ALL USE CASES
 
 @mcp.tool()
 def list_use_cases() -> list[dict]:
@@ -43,7 +50,7 @@ def list_use_cases() -> list[dict]:
     return list(use_cases.values())
 
 
-# TOOL 2 - READ
+# TOOL 2 - READ SINGLE USE CASE
 
 @mcp.tool()
 def get_use_case(use_case_id: str) -> dict:
@@ -63,7 +70,7 @@ def get_use_case(use_case_id: str) -> dict:
     return use_cases[use_case_id]
 
 
-# TOOL 3 - WRITE
+# TOOL 3 - CREATE USE CASE
 
 @mcp.tool()
 def create_use_case(
@@ -102,19 +109,61 @@ def create_use_case(
     return new_case
 
 
-# TOOL 4 - WRITE
+# TOOL 4 - SAVE COMPLIANCE ASSESSMENT
 
 @mcp.tool()
 def save_assessment(
     use_case_id: str,
     risk_level: str,
     findings: list[str],
-    legal_references: list[str]
+    legal_references: list[str],
+    model_name: str | None = None,
+    input_snapshot: dict | None = None,
+    passage_ids: list[int] | None = None
 ) -> dict:
-    """Save a preliminary compliance assessment."""
+    """Save a preliminary compliance assessment.
+
+    PostgreSQL mode requires the actual model name,
+    the evaluated use case snapshot and the IDs of
+    the legal source passages used in the assessment.
+    Pass an empty passage_ids list only if no source
+    passages were used.
+    """
+
+    if not risk_level.strip():
+        raise ValueError("Risk level is required")
+
+    report = {
+        "risk_level": risk_level,
+        "findings": findings,
+        "legal_references": legal_references,
+        "status": "pending_human_review"
+    }
 
     if STORAGE_MODE == "postgres":
-        raise RuntimeError("PostgreSQL write integration pending")
+
+        if not model_name or not model_name.strip():
+            raise ValueError("Model name is required")
+
+        if not input_snapshot:
+            raise ValueError("Input snapshot is required")
+
+        if input_snapshot.get("id") != use_case_id:
+            raise ValueError("Input snapshot does not match use case")
+
+        if passage_ids is None:
+            raise ValueError("Passage IDs must be provided")
+
+        if any(passage_id <= 0 for passage_id in passage_ids):
+            raise ValueError("Invalid passage ID")
+
+        return insert_assessment(
+            use_case_id=use_case_id,
+            input_snapshot=input_snapshot,
+            model_name=model_name,
+            report=report,
+            passage_ids=passage_ids
+        )
 
     if use_case_id not in use_cases:
         raise ValueError("Use case not found")
@@ -124,11 +173,8 @@ def save_assessment(
     assessment = {
         "assessment_id": assessment_id,
         "use_case_id": use_case_id,
-        "risk_level": risk_level,
-        "findings": findings,
-        "legal_references": legal_references,
-        "created_at": datetime.now(timezone.utc).isoformat(),
-        "status": "pending_human_review"
+        **report,
+        "created_at": datetime.now(timezone.utc).isoformat()
     }
 
     assessments[assessment_id] = assessment
