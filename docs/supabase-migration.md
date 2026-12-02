@@ -1,10 +1,32 @@
-# Datenbank von Andis Surface zu Supabase umziehen
+# Umzug: Datenbank zu Supabase, Rest auf Oltions Laptop
 
-Ziel: Die PostgreSQL-Datenbank `compliance_radar` (Schema `radar`, mit pgvector)
-läuft künftig gehostet bei Supabase. Andis Surface muss dafür nicht mehr laufen
-und für die Datenbank braucht niemand mehr Tailscale.
+Ziel: Andis Surface und Tailscale werden nicht mehr gebraucht.
 
-Aufwand: etwa 30 bis 60 Minuten. Die Datenbank ist klein (zwei Demo-Fälle,
+- Die PostgreSQL-Datenbank `compliance_radar` (Schema `radar`, mit pgvector)
+  läuft gehostet bei **Supabase**.
+- **MCP-Server, n8n und Ollama** laufen zusammen per `docker compose` auf
+  **Oltions Laptop**. Für die Demo muss nur dieser Laptop dabei sein
+  (mit Internet, weil die DB in der Cloud liegt).
+
+## Zielaufbau
+
+```
+Oltions Laptop (docker compose)                      Supabase (Cloud, Frankfurt)
+┌──────────────────────────────────────────┐
+│ n8n          http://localhost:5678       │
+│   ├─ MCP Client → http://mcp-server:8000/mcp        ┌──────────────────────┐
+│   └─ Ollama     → http://ollama:11434    │          │ Postgres + pgvector  │
+│ mcp-server  ─────────── TLS, Session pooler ──────► │ DB postgres          │
+│ ollama (qwen3:4b + Embedding-Modell)     │          │ Schema radar         │
+└──────────────────────────────────────────┘          └──────────────────────┘
+```
+
+Innerhalb von Docker sprechen sich die Container über ihre Service-Namen an
+(`mcp-server`, `ollama`), nicht über `localhost` oder Tailscale-IPs.
+Die Ports sind nur auf dem Laptop selbst offen (`127.0.0.1`).
+
+Aufwand: etwa 1 bis 2 Stunden insgesamt (DB 30 bis 60 Minuten, Rest
+hauptsächlich Modell-Download und Workflows neu verbinden). Die Datenbank ist klein (zwei Demo-Fälle,
 die übrigen Tabellen sind leer). Supabase ist normales PostgreSQL und hat
 pgvector eingebaut. Am MCP-Server ändern sich nur Umgebungsvariablen.
 Die Tabellen und Abfragen bleiben unverändert.
@@ -18,8 +40,10 @@ Wer macht was:
 | 3. Dump ziehen | **Andi** auf dem Surface |
 | 4. Dump einspielen | Andi (oder wer den Dump bekommt) |
 | 5. Rollen und Rechte anlegen | Account-Inhaber |
-| 6. MCP-Server umstellen | **Oltion** (Docker) |
-| 7. Testen, Surface/Tailscale abschalten | alle |
+| 6. Stack auf Oltions Laptop starten (MCP, n8n, Ollama) | **Oltion** |
+| 7. n8n-Workflows von Andis n8n exportieren | **Andi** |
+| 8. Workflows importieren, Credentials neu anlegen | **Oltion** |
+| 9. Testen, Surface/Tailscale abschalten | alle |
 
 Zugangsdaten nur per Passwortmanager oder Direktnachricht teilen, nie ins Repo,
 nie in Workflow-Exporte.
@@ -106,7 +130,10 @@ also z. B. `radar_app.abcdefghijklmnop`.
 Das Schema `radar` wird nicht über die Supabase-REST-API veröffentlicht
 (standardmäßig nur `public`). Die Tabellen sind also nur per Postgres-Login erreichbar.
 
-## 6. MCP-Server umstellen (Oltion)
+## 6. Stack auf Oltions Laptop starten (Oltion)
+
+Voraussetzung: Docker Desktop läuft, Repo ist geklont, Branch mit dieser
+Anleitung ausgecheckt.
 
 [`mcp-server/.env.example`](../mcp-server/.env.example) nach `mcp-server/.env`
 kopieren und ausfüllen:
@@ -121,33 +148,90 @@ DB_PASSWORD=<Passwort von radar_app>
 DB_SSLMODE=require
 ```
 
-Neu bauen und starten:
+Dann im Hauptverzeichnis des Repos:
 
 ```sh
-cd mcp-server
-docker build -t compliance-radar-mcp .
-docker run -d --name compliance-radar-mcp --env-file .env -p 8000:8000 compliance-radar-mcp
+docker compose up -d --build
+docker compose ps
 ```
 
-Läuft der Container schon, vorher `docker rm -f compliance-radar-mcp`.
+Einen evtl. schon laufenden einzelnen MCP-Container vorher stoppen
+(`docker ps`, dann `docker rm -f <name>`), sonst ist Port 8000 belegt.
+Ebenso eine alte n8n-Instanz auf Port 5678.
+
+Modelle einmalig in den Ollama-Container laden (einige GB, dauert):
+
+```sh
+docker compose exec ollama ollama pull qwen3:4b
+docker compose exec ollama ollama pull <Embedding-Modell, z. B. bge-m3>
+docker compose exec ollama ollama list
+```
+
+Das Embedding-Modell muss dasselbe sein, mit dem die Passagen importiert
+werden, und seine Dimension muss zur Spalte `vector(N)` passen.
+Die Modelle bleiben im Volume `ollama_models` und überleben Neustarts.
+
+Leistung: Ohne GPU läuft Ollama in Docker nur auf der CPU. `qwen3:4b` geht
+damit, ist aber langsam. Mit NVIDIA-GPU den `deploy`-Block in
+[`compose.yaml`](../compose.yaml) einkommentieren. Auf einem Mac hat Docker
+keinen GPU-Zugriff: Dort besser die normale Ollama-App installieren, den
+`ollama`-Service in `compose.yaml` auskommentieren und in n8n
+`http://host.docker.internal:11434` als Ollama-URL eintragen.
 
 Die Code-Änderung in `database.py` ist klein: `DB_SSLMODE` wird gelesen
 (Standard `prefer`, damit die alte Verbindung weiter geht) und
 server-seitige Prepared Statements sind aus, damit auch der
 Transaction Pooler (Port 6543) funktionieren würde.
 
-## 7. Testen und abschalten
+## 7. n8n-Workflows exportieren (Andi)
 
-1. Im MCP Inspector oder in n8n `list_use_cases` aufrufen: Die Demo-Fälle
-   müssen aus Supabase kommen.
+Am einfachsten in der n8n-Oberfläche: jeden Workflow öffnen, oben rechts
+**… → Download**. Oder alle auf einmal per CLI im n8n-Container auf dem Surface:
+
+```sh
+docker ps                                   # Namen des n8n-Containers ablesen
+docker exec <n8n-container> n8n export:workflow --all --separate --output=/tmp/wf/
+docker cp <n8n-container>:/tmp/wf ./n8n-workflows
+```
+
+Die JSON-Dateien an Oltion schicken. **Credentials nicht exportieren**
+(also kein `export:credentials --decrypted`): Die enthalten Passwörter im
+Klartext und werden auf Oltions Seite einfach neu angelegt. Vor einem Commit
+ins Repo die Dateien auf Tokens, Passwörter und Tailscale-Adressen prüfen.
+
+## 8. Workflows importieren und neu verbinden (Oltion)
+
+Die exportierten Dateien nach `n8n/workflows/` im Repo legen (der Ordner ist
+in den n8n-Container nach `/workflows` eingebunden), dann:
+
+```sh
+docker compose exec n8n n8n import:workflow --separate --input=/workflows/
+```
+
+Oder in der Oberfläche **… → Import from File**. Danach
+<http://localhost:5678> öffnen (beim ersten Start lokales n8n-Konto anlegen)
+und in jedem Workflow die Verbindungen anpassen:
+
+| Node | Neue Einstellung |
+| --- | --- |
+| MCP Client | Endpoint `http://mcp-server:8000/mcp`, Transport *HTTP Streamable* |
+| Ollama (Credential / Base URL) | `http://ollama:11434` |
+| Postgres-Node, falls einer direkt auf die DB geht | Credential mit Supabase-Pooler-Daten, SSL an |
+
+Alle alten Adressen mit `100.94.97.24`, `*.ts.net` oder `localhost` ersetzen.
+
+## 9. Testen und abschalten
+
+1. Im MCP Inspector (`http://localhost:8000/mcp`) oder in n8n
+   `list_use_cases` aufrufen: Die Demo-Fälle müssen aus Supabase kommen.
 2. Einmal `create_use_case` aufrufen und im Supabase **Table Editor**
    (Schema `radar`) prüfen, dass die Zeile angekommen ist.
-3. Erst danach: Andi kann PostgreSQL auf dem Surface stoppen und
-   Tailscale Serve für Port 5432 entfernen. Den Dump `radar_dump.sql` als
+3. Einen kompletten n8n-Durchlauf starten (Fall holen, Ollama, Assessment speichern).
+4. Testweise Tailscale auf Oltions Laptop beenden und Schritt 3 wiederholen.
+   Klappt es, hängt nichts mehr an Andis Rechner.
+5. Erst danach: Andi kann PostgreSQL, n8n und Ollama auf dem Surface stoppen
+   und Tailscale Serve entfernen. Den Dump `radar_dump.sql` als
    Backup aufheben (nicht ins Repo).
-
-Was nicht mit umzieht: n8n und Ollama laufen weiterhin dort, wo sie gerade
-laufen. Diese Anleitung betrifft nur die Datenbank.
 
 ## Fehlerbilder
 
@@ -159,3 +243,6 @@ laufen. Diese Anleitung betrifft nur die Datenbank.
 | `SSL connection is required` / `no pg_hba.conf entry` | `DB_SSLMODE=require` fehlt |
 | `permission denied for schema radar` | Schritt 5 nicht ausgeführt |
 | `prepared statement ... already exists` | Transaction Pooler mit altem Code, neuen Stand von `database.py` verwenden |
+| n8n: `ECONNREFUSED 127.0.0.1:8000` | In n8n `localhost` statt `mcp-server` eingetragen |
+| n8n: Ollama-Timeout | Modell noch nicht gepullt oder CPU zu langsam, Timeout im Node erhöhen |
+| `port is already allocated` | Alter MCP- oder n8n-Container läuft noch |
