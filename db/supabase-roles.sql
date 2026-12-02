@@ -1,10 +1,17 @@
 -- Im Supabase SQL Editor ausführen, NACHDEM der Dump eingespielt wurde.
 -- <PASSWORT_...> durch echte Passwörter ersetzen, diese Datei mit Passwörtern NICHT committen.
 
--- Rolle für den MCP-Server (gleicher Name wie bisher auf Andis Rechner)
-create role radar_app with login password '<PASSWORT_RADAR_APP>';
+-- Rolle für den MCP-Server. Legt sie an oder setzt das Passwort neu, falls es sie schon gibt.
+do $$
+begin
+  if exists (select 1 from pg_roles where rolname = 'radar_app') then
+    alter role radar_app with login password '<PASSWORT_RADAR_APP>';
+  else
+    create role radar_app with login password '<PASSWORT_RADAR_APP>';
+  end if;
+end $$;
 
--- Optional: persönliche Konten wie bisher
+-- Optional: persönliche Konten
 -- create role thomas with login password '<PASSWORT_THOMAS>';
 -- create role micha  with login password '<PASSWORT_MICHA>';
 -- create role oltion with login password '<PASSWORT_OLTION>';

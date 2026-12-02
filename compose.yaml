@@ -1,5 +1,5 @@
-# Kompletter Stack auf EINEM Rechner (Oltions Laptop).
-# Die Datenbank liegt bei Supabase, alles andere läuft hier.
+# Stack auf Andis Server: MCP-Server + n8n.
+# Datenbank: Supabase. LLM: API der Hochschule (wird in n8n als Credential eingetragen).
 #
 #   docker compose up -d --build
 #
@@ -13,29 +13,15 @@ services:
     environment:
       MCP_STORAGE: postgres
     ports:
-      - "127.0.0.1:8000:8000"   # für MCP Inspector vom Laptop aus
+      # Standard: nur auf dem Server selbst erreichbar (n8n nutzt das Docker-Netz).
+      - "${MCP_BIND:-127.0.0.1}:8000:8000"
     restart: unless-stopped
-
-  ollama:
-    image: ollama/ollama:latest
-    volumes:
-      - ollama_models:/root/.ollama
-    ports:
-      - "127.0.0.1:11434:11434"
-    restart: unless-stopped
-    # Nur mit NVIDIA-GPU (Windows mit WSL2 + aktuellem Treiber) einkommentieren:
-    # deploy:
-    #   resources:
-    #     reservations:
-    #       devices:
-    #         - driver: nvidia
-    #           count: all
-    #           capabilities: [gpu]
 
   n8n:
     image: docker.n8n.io/n8nio/n8n:2.49.9
     ports:
-      - "127.0.0.1:5678:5678"
+      # Für Zugriff des Teams z. B. N8N_BIND=0.0.0.0 setzen (nur hinter HTTPS/VPN!).
+      - "${N8N_BIND:-127.0.0.1}:5678:5678"
     environment:
       TZ: Europe/Berlin
       GENERIC_TIMEZONE: Europe/Berlin
@@ -45,9 +31,7 @@ services:
       - ./n8n/workflows:/workflows   # für Import/Export der Workflows
     depends_on:
       - mcp-server
-      - ollama
     restart: unless-stopped
 
 volumes:
-  ollama_models:
   n8n_data:
