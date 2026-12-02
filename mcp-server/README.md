@@ -45,3 +45,10 @@ Invalid use case IDs also tested.
 - Implement save_assessment
 - Docker integration
 - n8n integration
+
+## Database (Supabase)
+
+The PostgreSQL database is moving from the local Tailscale setup to Supabase.
+Copy `.env.example` to `.env`, fill in the Supabase Session pooler values and set
+`DB_SSLMODE=require`. Then run the container with `--env-file .env`.
+Full migration guide (German): [docs/supabase-migration.md](../docs/supabase-migration.md)

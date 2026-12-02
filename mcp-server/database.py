@@ -17,7 +17,13 @@ def get_connection():
         dbname=os.environ["DB_NAME"],
         user=os.environ["DB_USER"],
         password=os.environ["DB_PASSWORD"],
+        # Supabase requires TLS: set DB_SSLMODE=require there.
+        # "prefer" keeps the old local/Tailscale setup working.
+        sslmode=os.environ.get("DB_SSLMODE", "prefer"),
         connect_timeout=15,
+        # No server-side prepared statements, so the connection
+        # also works through Supabase's transaction pooler.
+        prepare_threshold=None,
         row_factory=dict_row
     )
 
