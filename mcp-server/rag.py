@@ -202,12 +202,16 @@ def normalize_citation(citation: str) -> dict:
             return {"article": article, "label": f"{article} Nr. {m.group(4)}"}
         return {"article": article, "label": None}
 
-    m = re.match(rf"^(?:Anhang|Annex)\s*({_ROMAN})\s*(?:(?:Nr\.?|Nummer)?\s*(\d+))?",
-                 c, re.I)
+    # "Anhang VIII Abschnitt B Nr. 1", "Anhang I Teil A", "Anhang III Nr. 4"
+    m = re.match(rf"^(?:Anhang|Annex)\s*({_ROMAN})\b\s*"
+                 r"(?:(?:Abschnitt|Teil|Section)\s*([A-Z]|\d+)\b\s*)?"
+                 r"(?:(?:Nr\.?|Nummer)?\s*(\d+))?", c, re.I)
     if m:
         article = f"Anhang {m.group(1).upper()}"
-        label = f"{article} Nr. {m.group(2)}" if m.group(2) else None
-        return {"article": article, "label": label}
+        base = f"{article} Abschnitt {m.group(2).upper()}" if m.group(2) else article
+        if m.group(3):
+            return {"article": article, "label": f"{base} Nr. {m.group(3)}"}
+        return {"article": article, "label": base if m.group(2) else None}
 
     m = re.match(r"^(?:ErwG|Erwägungsgrund|EG)\s*(\d+)", c, re.I)
     if m:

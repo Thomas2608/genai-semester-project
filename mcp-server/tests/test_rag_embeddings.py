@@ -108,5 +108,56 @@ class TestConsolidatedLayout(unittest.TestCase):
                                   "Art. 6 Abs. 2"])
 
 
+ANNEX_WITH_SECTIONS = """<html><body>
+<p>ANHANG VIII</p>
+<p>Bei der Registrierung bereitzustellende Informationen</p>
+<p>Abschnitt A — Von Anbietern gemäß Artikel 49 Absatz 1</p>
+<p>Folgende Informationen werden bereitgestellt:</p>
+<table><tr><td>1.</td><td>der Name des Anbieters;</td></tr></table>
+<table><tr><td>2.</td><td>der Handelsname;</td></tr></table>
+<p>Abschnitt B — Von Anbietern gemäß Artikel 49 Absatz 2</p>
+<table><tr><td>1.</td><td>der Name des Anbieters (B);</td></tr></table>
+<p>—————</p>
+<table><tr><td>8.</td><td>der Status des KI-Systems;</td></tr></table>
+<p>ANHANG XI</p>
+<p>Technische Dokumentation</p>
+<p>Abschnitt 1</p>
+<p>Von allen Anbietern bereitzustellende Informationen</p>
+<table><tr><td>1.</td><td>Eine allgemeine Beschreibung;</td></tr></table>
+<p>Abschnitt 2</p>
+<table><tr><td>1.</td><td>Eine Beschreibung der Prüfstrategien;</td></tr></table>
+</body></html>"""
+
+
+class TestAnnexSections(unittest.TestCase):
+
+    def test_section_in_label_and_no_duplicates(self):
+        passages = parse_html(ANNEX_WITH_SECTIONS)
+        labels = [p.citation_label for p in passages]
+        self.assertEqual(labels, [
+            "Anhang VIII Abschnitt A Nr. 1", "Anhang VIII Abschnitt A Nr. 2",
+            "Anhang VIII Abschnitt B Nr. 1", "Anhang VIII Abschnitt B Nr. 8",
+            "Anhang XI Abschnitt 1 Nr. 1", "Anhang XI Abschnitt 2 Nr. 1",
+        ])
+        by_label = {p.citation_label: p.text for p in passages}
+        # Abschnittsüberschrift steht vor der Nummer, nicht am Ende der vorigen
+        self.assertTrue(by_label["Anhang VIII Abschnitt B Nr. 1"]
+                        .startswith("Abschnitt B — Von Anbietern"))
+        self.assertNotIn("Abschnitt B", by_label["Anhang VIII Abschnitt A Nr. 2"])
+        self.assertNotIn("—————", by_label["Anhang VIII Abschnitt B Nr. 1"])
+
+    def test_citations_with_sections(self):
+        cases = {
+            "Anhang VIII Abschnitt B Nr. 1": "Anhang VIII Abschnitt B Nr. 1",
+            "Anhang I Teil a": "Anhang I Abschnitt A",
+            "Anhang I Abschnitt B": "Anhang I Abschnitt B",
+            "Anhang XI Abschnitt 2 Nummer 3": "Anhang XI Abschnitt 2 Nr. 3",
+            "Anhang VIII Nr. 1": "Anhang VIII Nr. 1",
+        }
+        for raw, label in cases.items():
+            with self.subTest(raw=raw):
+                self.assertEqual(rag.normalize_citation(raw)["label"], label)
+
+
 if __name__ == "__main__":
     unittest.main()

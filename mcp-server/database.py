@@ -326,7 +326,15 @@ def fetch_passages_by_citation(
                        OR p.citation_label LIKE %(article)s || ' %%')
                   AND (%(label)s::text IS NULL
                        OR p.citation_label = %(label)s
-                       OR p.citation_label LIKE %(label)s || ' (Teil %%')
+                       OR p.citation_label LIKE %(label)s || ' (Teil %%'
+                       -- "Anhang VIII Abschnitt B" -> alle Nummern des Abschnitts
+                       OR p.citation_label LIKE %(label)s || ' Nr. %%'
+                       -- "Anhang VIII Nr. 1" ohne Abschnitt -> Nr. 1 aller Abschnitte
+                       OR regexp_replace(p.citation_label,
+                                         ' Abschnitt [A-Z0-9]+', '') = %(label)s
+                       OR regexp_replace(p.citation_label,
+                                         ' Abschnitt [A-Z0-9]+', '')
+                          LIKE %(label)s || ' (Teil %%')
                 ORDER BY p.passage_order
             """, {**_source(source_key, source_version),
                   "article": article, "label": label})
