@@ -89,9 +89,14 @@ def create_use_case(
     name: str,
     company: str,
     department: str,
-    description: str
+    description: str,
+    intake_answers: dict | None = None
 ) -> dict:
-    """Register a new AI use case."""
+    """Register a new AI use case.
+
+    intake_answers: optional answers from an intake form
+    (e.g. role, safety function), stored with the use case.
+    """
 
     if not all(value.strip() for value in
                (name, company, department, description)):
@@ -105,7 +110,8 @@ def create_use_case(
             name,
             company,
             department,
-            description
+            description,
+            intake_answers
         )
 
     new_case = {
@@ -113,7 +119,8 @@ def create_use_case(
         "name": name,
         "company": company,
         "department": department,
-        "description": description
+        "description": description,
+        "intake_answers": {**(intake_answers or {}), "company": company}
     }
 
     use_cases[use_case_id] = new_case

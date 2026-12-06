@@ -81,7 +81,8 @@ def insert_use_case(
     name: str,
     company: str,
     department: str,
-    description: str
+    description: str,
+    intake_answers: dict | None = None
 ):
     """Insert a new AI use case into PostgreSQL."""
 
@@ -96,13 +97,14 @@ def insert_use_case(
                           title AS name,
                           department,
                           description,
-                          intake_answers->>'company' AS company
+                          intake_answers->>'company' AS company,
+                          intake_answers
             """, (
                 use_case_id,
                 name,
                 department,
                 description,
-                Jsonb({"company": company})
+                Jsonb({**(intake_answers or {}), "company": company})
             ))
 
             return cur.fetchone()

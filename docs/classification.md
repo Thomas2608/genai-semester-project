@@ -79,11 +79,13 @@ Im Speicher-Modus (`MCP_STORAGE=memory`) sind sie automatisch da.
 
 1. Supabase **SQL Editor**: [`db/classification.sql`](../db/classification.sql) ausführen,
    dann [`db/seed-maschinenbau.sql`](../db/seed-maschinenbau.sql).
+   **Nicht** `db/rag-schema.sql` auf der bestehenden Datenbank „Gen-AI“ ausführen:
+   Es würde die feste Vektorlänge (1024) entfernen und einen Vektor-Index löschen.
 2. Auf dem Server: `git pull`, dann `docker compose up -d --build`.
 3. n8n: **Import from File** → `n8n/workflows/compliance-radar-classification-v1.json`.
-   In **beiden** LLM-Knoten („LLM der Hochschule (Fakten)“ und „… (Begründung)“)
-   das OpenAI-Credential der Hochschule wählen und den Modellnamen eintragen,
-   im Knoten **Eingabe** ebenfalls `model_name`. Der alte Workflow
+   In **beiden** LLM-Knoten („LLM – Fakten“ und „LLM – Begründung“) das
+   Gemini-Credential wählen (Typ *OpenAI*, Modell `gemini-2.5-flash` ist
+   vorbelegt; Modell ändern: auch `model_name` im Knoten **Eingabe**). Der alte Workflow
    „RAG-Prüfung v1“ kann gelöscht werden.
 4. **Execute workflow** mit `use_case_id` = `demo-mb-01`, dann `demo-mb-02`,
    `demo-mb-03`. Erwartet: `hoch`, `begrenzt`, `minimal`. Weicht es ab, im
@@ -100,3 +102,7 @@ MCP Inspector → Tool `classify_use_case` mit z. B.
 → `hoch`, Pflichten nach Art. 26, `open_questions` für alle nicht angegebenen Fakten.
 
 Unit-Tests: `cd mcp-server && python -m unittest discover -s tests`
+
+## Web-Formular
+
+Dieselbe Prüfung als Webseite für das Team: [formular.md](formular.md).

@@ -33,6 +33,23 @@ class TestAssessments(unittest.IsolatedAsyncioTestCase):
                 assessments[data["assessment_id"]], data
             )
 
+    async def test_create_use_case_with_intake_answers(self):
+        async with Client(mcp) as client:
+            result = await client.call_tool(
+                "create_use_case",
+                {
+                    "name": "Formular-Test",
+                    "company": "Muster GmbH",
+                    "department": "IT",
+                    "description": "Test aus dem Formular.",
+                    "intake_answers": {"rolle": "Betreiber"}
+                }
+            )
+            self.assertFalse(result.is_error, result.content)
+            data = extract_data(result)
+            self.assertEqual(data["intake_answers"]["rolle"], "Betreiber")
+            self.assertEqual(data["intake_answers"]["company"], "Muster GmbH")
+
     async def test_invalid_risk_level(self):
         async with Client(mcp) as client:
             result = await client.call_tool(

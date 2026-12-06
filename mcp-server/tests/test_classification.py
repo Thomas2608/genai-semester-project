@@ -305,20 +305,60 @@ class TestClassifyTool(unittest.IsolatedAsyncioTestCase):
 
 class TestWorkflow(unittest.TestCase):
 
+    FILES = ("compliance-radar-classification-v1.json",
+             "compliance-radar-form-v1.json")
+
+    def load(self, name):
+        path = REPO / "n8n" / "workflows" / name
+        return json.loads(path.read_text("utf-8"))
+
     def test_extraction_prompt_lists_all_facts(self):
-        path = REPO / "n8n" / "workflows" / \
-            "compliance-radar-classification-v1.json"
-        workflow = json.loads(path.read_text("utf-8"))
-        text = json.dumps(workflow, ensure_ascii=False)
-        for field in FACT_FIELDS:
-            self.assertIn(field, text, f"{field} fehlt im Prompt")
-        tools = {n["parameters"].get("tool", {}).get("value")
-                 for n in workflow["nodes"]}
-        self.assertIn("classify_use_case", tools)
-        self.assertIn("get_legal_passages", tools)
-        self.assertIn("save_assessment", tools)
-        self.assertNotIn("api_key", text.lower())
-        self.assertIsNone(re.search(r"sk-[A-Za-z0-9]{12,}", text))
+        for name in self.FILES:
+            with self.subTest(name):
+                workflow = self.load(name)
+                text = json.dumps(workflow, ensure_ascii=False)
+                for field in FACT_FIELDS:
+                    self.assertIn(field, text, f"{field} fehlt im Prompt")
+                tools = {n["parameters"].get("tool", {}).get("value")
+                         for n in workflow["nodes"]}
+                self.assertIn("classify_use_case", tools)
+                self.assertIn("get_legal_passages", tools)
+                self.assertIn("save_assessment", tools)
+                self.assertNotIn("api_key", text.lower())
+                self.assertNotIn("credentials", text)
+                self.assertIsNone(re.search(r"sk-[A-Za-z0-9]{12,}", text))
+                self.assertIsNone(re.search(r"AIza[0-9A-Za-z_-]{20,}", text))
+
+    def test_workflow_files_match_builder(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location(
+            "build_workflows", REPO / "n8n" / "build_workflows.py")
+        builder = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(builder)
+        built = {
+            self.FILES[0]: builder.manual_workflow(),
+            self.FILES[1]: builder.form_workflow(),
+        }
+        for name, data in built.items():
+            with self.subTest(name):
+                self.assertEqual(self.load(name), data,
+                                 "python n8n/build_workflows.py ausführen")
+
+    def test_form_workflow_shape(self):
+        workflow = self.load(self.FILES[1])
+        types = [n["type"] for n in workflow["nodes"]]
+        self.assertEqual(types[0], "n8n-nodes-base.formTrigger")
+        self.assertIn("n8n-nodes-base.form", types)
+        trigger = workflow["nodes"][0]
+        self.assertEqual(trigger["parameters"]["options"]["path"],
+                         "ki-pruefung")
+        labels = [f["fieldLabel"] for f in
+                  trigger["parameters"]["formFields"]["values"]]
+        setter = next(n for n in workflow["nodes"] if n["name"] == "Eingabe")
+        expressions = json.dumps(setter, ensure_ascii=False)
+        for label in labels:
+            self.assertIn(json.dumps(label, ensure_ascii=False)[1:-1],
+                          expressions)
 
     def test_facts_schema_is_json(self):
         schema = UseCaseFacts.model_json_schema()

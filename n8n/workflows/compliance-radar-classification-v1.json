@@ -17,19 +17,19 @@
         "assignments": {
           "assignments": [
             {
-              "id": "cde2aeb2-c4d7-578a-b9ca-dc1599039274",
+              "id": "07547075-81a5-5707-9c30-2b3bfcafa021",
               "name": "use_case_id",
               "value": "demo-mb-01",
               "type": "string"
             },
             {
-              "id": "8e0a4d56-0d1a-5e84-af74-97121d04fec6",
+              "id": "c0c29dca-5f38-5d44-b6bc-59a7ea091060",
               "name": "model_name",
-              "value": "MODELLNAME-DER-HOCHSCHULE",
+              "value": "gemini-2.5-flash",
               "type": "string"
             },
             {
-              "id": "475986c7-612d-549c-9d10-cac787007f57",
+              "id": "48aa924a-e886-55dc-9b98-bff2650fac91",
               "name": "max_absaetze_pro_zitat",
               "value": 3,
               "type": "number"
@@ -72,7 +72,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Ergebnis eines MCP-Aufrufs auslesen (Text-JSON oder structuredContent)\nfunction mcpResult(json) {\n  if (json.structuredContent) return json.structuredContent.result ?? json.structuredContent;\n  const text = json.content?.find(c => c.type === 'text')?.text;\n  return typeof text === 'string' ? JSON.parse(text) : text;\n}\n\nconst useCase = mcpResult($input.first().json);\nreturn [{ json: { use_case: useCase, use_case_text: JSON.stringify(useCase, null, 2) } }];\n"
+        "jsCode": "// Ergebnis eines MCP-Aufrufs auslesen (Text-JSON oder structuredContent)\nfunction mcpResult(json) {\n  if (json.error) throw new Error('MCP-Fehler: ' + JSON.stringify(json.error));\n  if (json.structuredContent) return json.structuredContent.result ?? json.structuredContent;\n  const text = json.content?.find(c => c.type === 'text')?.text;\n  if (json.isError) throw new Error('MCP-Fehler: ' + text);\n  return typeof text === 'string' ? JSON.parse(text) : text;\n}\n\nconst useCase = mcpResult($input.first().json);\nreturn [{ json: { use_case: useCase, use_case_text: JSON.stringify(useCase, null, 2) } }];\n"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -110,7 +110,7 @@
         "model": {
           "__rl": true,
           "mode": "id",
-          "value": "MODELLNAME-DER-HOCHSCHULE"
+          "value": "gemini-2.5-flash"
         },
         "responsesApiEnabled": false,
         "options": {
@@ -123,12 +123,12 @@
         880,
         220
       ],
-      "id": "6af74427-5a36-5b8f-ba90-1bbfc869810d",
-      "name": "LLM der Hochschule (Fakten)"
+      "id": "ff14b959-4c57-58a8-8de0-fdd603f851ca",
+      "name": "LLM – Fakten"
     },
     {
       "parameters": {
-        "jsCode": "// JSON aus einer LLM-Antwort holen (auch mit ```json ... ```)\nfunction parseLlmJson(raw) {\n  const s = String(raw ?? '');\n  try {\n    return JSON.parse(s.slice(s.indexOf('{'), s.lastIndexOf('}') + 1));\n  } catch (e) {\n    throw new Error('LLM hat kein gültiges JSON geliefert: ' + s.slice(0, 300));\n  }\n}\n\nconst ALLOWED = new Set([\"is_ai_system\", \"role\", \"military_or_defence_only\", \"research_only\", \"manipulative_techniques\", \"exploits_vulnerabilities\", \"intimate_imagery_without_consent\", \"child_sexual_abuse_material\", \"social_scoring\", \"crime_prediction_by_profiling\", \"untargeted_facial_scraping\", \"emotion_recognition\", \"emotion_recognition_setting\", \"emotion_recognition_medical_or_safety\", \"biometric_categorisation\", \"biometric_categorisation_sensitive_traits\", \"remote_biometric_identification\", \"realtime_rbi_public_law_enforcement\", \"safety_component_or_product\", \"product_legislation\", \"third_party_conformity_assessment\", \"ml_safety_function\", \"annex_iii\", \"art_6_3_exception\", \"profiling_of_persons\", \"interacts_with_persons\", \"ai_interaction_obvious\", \"generates_synthetic_content\", \"deepfake\", \"public_interest_text\", \"editorial_responsibility\", \"used_at_workplace\", \"public_body_or_public_service\"]);\nconst answer = parseLlmJson($input.first().json.text);\nconst raw = answer.facts ?? answer;\nconst facts = {};\nconst ignored = [];\nfor (const [key, value] of Object.entries(raw)) {\n  if (ALLOWED.has(key)) facts[key] = value; else ignored.push(key);\n}\nconst useCase = $('Use-Case aufbereiten').first().json.use_case;\nreturn [{ json: { use_case: useCase, facts, fakten_belege: answer.begruendung ?? {}, ignorierte_felder: ignored } }];\n"
+        "jsCode": "// JSON aus einer LLM-Antwort holen (auch mit ```json ... ```)\nfunction parseLlmJson(raw) {\n  const s = String(raw ?? '');\n  try {\n    return JSON.parse(s.slice(s.indexOf('{'), s.lastIndexOf('}') + 1));\n  } catch (e) {\n    throw new Error('LLM hat kein gültiges JSON geliefert: ' + s.slice(0, 300));\n  }\n}\n\nconst ALLOWED = new Set([\"is_ai_system\", \"role\", \"military_or_defence_only\", \"research_only\", \"manipulative_techniques\", \"exploits_vulnerabilities\", \"intimate_imagery_without_consent\", \"child_sexual_abuse_material\", \"social_scoring\", \"crime_prediction_by_profiling\", \"untargeted_facial_scraping\", \"emotion_recognition\", \"emotion_recognition_setting\", \"emotion_recognition_medical_or_safety\", \"biometric_categorisation\", \"biometric_categorisation_sensitive_traits\", \"remote_biometric_identification\", \"realtime_rbi_public_law_enforcement\", \"safety_component_or_product\", \"product_legislation\", \"third_party_conformity_assessment\", \"ml_safety_function\", \"annex_iii\", \"art_6_3_exception\", \"profiling_of_persons\", \"interacts_with_persons\", \"ai_interaction_obvious\", \"generates_synthetic_content\", \"deepfake\", \"public_interest_text\", \"editorial_responsibility\", \"used_at_workplace\", \"public_body_or_public_service\"]);\nconst answer = parseLlmJson($input.first().json.text);\nconst raw = answer.facts ?? answer;\nconst facts = {};\nconst ignored = [];\nfor (const [key, value] of Object.entries(raw)) {\n  if (ALLOWED.has(key)) facts[key] = value; else ignored.push(key);\n}\n// Rolle aus dem Formular (falls vorhanden) geht vor\nconst ROLES = { 'Anbieter': 'provider', 'Betreiber': 'deployer', 'Beides': 'both' };\nconst formRole = ROLES[String($('Eingabe').first().json.rolle ?? '').split(' ')[0]];\nif (formRole) facts.role = formRole;\nconst useCase = $('Use-Case aufbereiten').first().json.use_case;\nreturn [{ json: { use_case: useCase, facts, fakten_belege: answer.begruendung ?? {}, ignorierte_felder: ignored } }];\n"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -164,7 +164,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Ergebnis eines MCP-Aufrufs auslesen (Text-JSON oder structuredContent)\nfunction mcpResult(json) {\n  if (json.structuredContent) return json.structuredContent.result ?? json.structuredContent;\n  const text = json.content?.find(c => c.type === 'text')?.text;\n  return typeof text === 'string' ? JSON.parse(text) : text;\n}\n\nreturn [{ json: { classification: mcpResult($input.first().json) } }];\n"
+        "jsCode": "// Ergebnis eines MCP-Aufrufs auslesen (Text-JSON oder structuredContent)\nfunction mcpResult(json) {\n  if (json.error) throw new Error('MCP-Fehler: ' + JSON.stringify(json.error));\n  if (json.structuredContent) return json.structuredContent.result ?? json.structuredContent;\n  const text = json.content?.find(c => c.type === 'text')?.text;\n  if (json.isError) throw new Error('MCP-Fehler: ' + text);\n  return typeof text === 'string' ? JSON.parse(text) : text;\n}\n\nreturn [{ json: { classification: mcpResult($input.first().json) } }];\n"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -196,11 +196,12 @@
         0
       ],
       "id": "cb7b8189-8c27-5ffd-a036-564d35d833c9",
-      "name": "Wortlaut laden (RAG)"
+      "name": "Wortlaut laden (RAG)",
+      "onError": "continueRegularOutput"
     },
     {
       "parameters": {
-        "jsCode": "// Ergebnis eines MCP-Aufrufs auslesen (Text-JSON oder structuredContent)\nfunction mcpResult(json) {\n  if (json.structuredContent) return json.structuredContent.result ?? json.structuredContent;\n  const text = json.content?.find(c => c.type === 'text')?.text;\n  return typeof text === 'string' ? JSON.parse(text) : text;\n}\n\nconst wording = mcpResult($input.first().json);\nconst classification = $('Ergebnis lesen').first().json.classification;\nconst passages = (wording.results ?? []).flatMap(r => r.passages);\nconst context = passages.map(p =>\n  `[passage_id=${p.passage_id}] ${p.citation_label} – ${p.heading ?? ''}\\n${p.text}`\n).join('\\n\\n---\\n\\n');\nconst facts = $('Fakten prüfen').first().json;\nreturn [{ json: {\n  use_case: facts.use_case,\n  facts: facts.facts,\n  classification,\n  classification_text: JSON.stringify({\n    risk_level: classification.risk_level, reasons: classification.reasons,\n    obligations: classification.obligations, open_questions: classification.open_questions,\n    notes: classification.notes }, null, 2),\n  context: context || '(keine Passagen gefunden – wurde ingest_ai_act.py ausgeführt?)',\n  passage_ids: passages.map(p => p.passage_id),\n  fehlende_zitate: wording.missing ?? [],\n} }];\n"
+        "jsCode": "// Ergebnis eines MCP-Aufrufs auslesen (Text-JSON oder structuredContent)\nfunction mcpResult(json) {\n  if (json.error) throw new Error('MCP-Fehler: ' + JSON.stringify(json.error));\n  if (json.structuredContent) return json.structuredContent.result ?? json.structuredContent;\n  const text = json.content?.find(c => c.type === 'text')?.text;\n  if (json.isError) throw new Error('MCP-Fehler: ' + text);\n  return typeof text === 'string' ? JSON.parse(text) : text;\n}\n\nconst classification = $('Ergebnis lesen').first().json.classification;\n// RAG ist optional: Ohne Datenbank (MCP_STORAGE=memory) läuft es ohne Wortlaut weiter\nlet wording = { results: [], missing: classification.reason_citations };\nlet ragError = null;\ntry { wording = mcpResult($input.first().json); } catch (e) { ragError = e.message; }\nconst passages = (wording.results ?? []).flatMap(r => r.passages);\nconst context = passages.map(p =>\n  `[passage_id=${p.passage_id}] ${p.citation_label} – ${p.heading ?? ''}\\n${p.text}`\n).join('\\n\\n---\\n\\n');\nconst facts = $('Fakten prüfen').first().json;\nreturn [{ json: {\n  use_case: facts.use_case,\n  facts: facts.facts,\n  classification,\n  classification_text: JSON.stringify({\n    risk_level: classification.risk_level, reasons: classification.reasons,\n    obligations: classification.obligations, open_questions: classification.open_questions,\n    notes: classification.notes }, null, 2),\n  context: context || '(kein Wortlaut verfügbar)',\n  passage_ids: passages.map(p => p.passage_id),\n  fehlende_zitate: wording.missing ?? [],\n  rag_fehler: ragError,\n} }];\n"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -218,7 +219,7 @@
         "messages": {
           "messageValues": [
             {
-              "message": "Du schreibst die Begründung zu einer Vorprüfung nach der KI-Verordnung (EU) 2024/1689 für einen Maschinenbauer. Die Risikoklasse und die Pflichten hat eine feste Regel-Engine bestimmt; du änderst sie NICHT. Du erstellst kein Rechtsgutachten; ein Mensch prüft das Ergebnis.\n\nRegeln:\n- Erkläre in 3 bis 6 kurzen Sätzen, warum die Regel-Engine zu diesem Ergebnis kommt, und belege jeden Satz mit dem Wortlaut der mitgelieferten Passagen.\n- Zitiere nur citation_label und passage_id aus den Passagen.\n- Weise auf Fakten hin, die im Use-Case widersprüchlich oder dünn belegt sind.\n- Hinweis: Die Passagen sind der Originaltext von 2024. Die Regel-Engine nutzt den Stand nach VO (EU) 2026/1744 (z. B. Maschinen jetzt Anhang I Abschnitt B, neue Fristen). Bei Abweichungen gilt die Regel-Engine.\n- Antworte NUR mit einem JSON-Objekt ohne weiteren Text, mit den Schlüsseln \"begruendung\" (Liste kurzer Sätze mit Zitat), \"passage_ids\" (Liste der genutzten passage_id-Zahlen) und \"zweifel\" (Liste, kann leer sein)."
+              "message": "Du schreibst die Begründung zu einer Vorprüfung nach der KI-Verordnung (EU) 2024/1689 für einen Maschinenbauer. Die Risikoklasse und die Pflichten hat eine feste Regel-Engine bestimmt; du änderst sie NICHT. Du erstellst kein Rechtsgutachten; ein Mensch prüft das Ergebnis.\n\nRegeln:\n- Erkläre in 3 bis 6 kurzen Sätzen, warum die Regel-Engine zu diesem Ergebnis kommt, und belege jeden Satz mit dem Wortlaut der mitgelieferten Passagen.\n- Zitiere nur citation_label und passage_id aus den Passagen. Gibt es keine Passagen, stütze dich auf die Zitate der Regel-Engine.\n- Weise auf Fakten hin, die im Use-Case widersprüchlich oder dünn belegt sind.\n- Hinweis: Die Passagen sind der Originaltext von 2024. Die Regel-Engine nutzt den Stand nach VO (EU) 2026/1744 (z. B. Maschinen jetzt Anhang I Abschnitt B, neue Fristen). Bei Abweichungen gilt die Regel-Engine.\n- Antworte NUR mit einem JSON-Objekt ohne weiteren Text, mit den Schlüsseln \"begruendung\" (Liste kurzer Sätze mit Zitat), \"passage_ids\" (Liste der genutzten passage_id-Zahlen) und \"zweifel\" (Liste, kann leer sein)."
             }
           ]
         },
@@ -238,7 +239,7 @@
         "model": {
           "__rl": true,
           "mode": "id",
-          "value": "MODELLNAME-DER-HOCHSCHULE"
+          "value": "gemini-2.5-flash"
         },
         "responsesApiEnabled": false,
         "options": {
@@ -251,12 +252,12 @@
         2300,
         220
       ],
-      "id": "3c12ecd9-f72c-5643-ac54-6b4f7f1ab339",
-      "name": "LLM der Hochschule (Begründung)"
+      "id": "68a60131-4c4c-535a-a620-3bab9bc89aa1",
+      "name": "LLM – Begründung"
     },
     {
       "parameters": {
-        "jsCode": "// JSON aus einer LLM-Antwort holen (auch mit ```json ... ```)\nfunction parseLlmJson(raw) {\n  const s = String(raw ?? '');\n  try {\n    return JSON.parse(s.slice(s.indexOf('{'), s.lastIndexOf('}') + 1));\n  } catch (e) {\n    throw new Error('LLM hat kein gültiges JSON geliefert: ' + s.slice(0, 300));\n  }\n}\n\nconst answer = parseLlmJson($input.first().json.text);\nconst ctx = $('Kontext bauen').first().json;\nconst settings = $('Eingabe').first().json;\nconst c = ctx.classification;\nconst allowed = new Set(ctx.passage_ids);\n// Nur Quellen übernehmen, die wirklich geladen wurden (keine erfundenen Zitate)\nconst cited = (answer.passage_ids ?? []).map(Number);\nconst passageIds = [...new Set([...ctx.passage_ids, ...cited.filter(id => allowed.has(id))])];\nconst findings = [\n  ...c.reasons.map(r => `${r.text} (${r.citation})`),\n  ...(answer.begruendung ?? []),\n  ...c.obligations.map(o => `Pflicht (${o.addressee}, ab ${o.applies_from}): ${o.obligation} (${o.citation})`),\n  ...c.open_questions.map(q => `Offene Frage: ${q}`),\n  ...(answer.zweifel ?? []).map(z => `Zweifel: ${z}`),\n];\nreturn [{ json: {\n  use_case_id: ctx.use_case.id,\n  risk_level: c.risk_level,\n  findings,\n  legal_references: c.citations,\n  model_name: settings.model_name,\n  input_snapshot: { ...ctx.use_case, extracted_facts: ctx.facts },\n  passage_ids: passageIds,\n  classification: c,\n  verworfene_passage_ids: cited.filter(id => !allowed.has(id)),\n} }];\n"
+        "jsCode": "// JSON aus einer LLM-Antwort holen (auch mit ```json ... ```)\nfunction parseLlmJson(raw) {\n  const s = String(raw ?? '');\n  try {\n    return JSON.parse(s.slice(s.indexOf('{'), s.lastIndexOf('}') + 1));\n  } catch (e) {\n    throw new Error('LLM hat kein gültiges JSON geliefert: ' + s.slice(0, 300));\n  }\n}\n\nconst answer = parseLlmJson($input.first().json.text);\nconst ctx = $('Kontext bauen').first().json;\nconst settings = $('Eingabe').first().json;\nconst c = ctx.classification;\nconst allowed = new Set(ctx.passage_ids);\n// Nur Quellen übernehmen, die wirklich geladen wurden (keine erfundenen Zitate)\nconst cited = (answer.passage_ids ?? []).map(Number);\nconst passageIds = [...new Set([...ctx.passage_ids, ...cited.filter(id => allowed.has(id))])];\nconst findings = [\n  ...c.reasons.map(r => `${r.text} (${r.citation})`),\n  ...(answer.begruendung ?? []),\n  ...c.obligations.map(o => `Pflicht (${o.addressee}, ab ${o.applies_from}): ${o.obligation} (${o.citation})`),\n  ...c.open_questions.map(q => `Offene Frage: ${q}`),\n  ...(answer.zweifel ?? []).map(z => `Zweifel: ${z}`),\n];\nreturn [{ json: {\n  use_case_id: ctx.use_case.id,\n  risk_level: c.risk_level,\n  findings,\n  legal_references: c.citations,\n  model_name: settings.model_name,\n  input_snapshot: { ...ctx.use_case, extracted_facts: ctx.facts },\n  passage_ids: passageIds,\n  classification: c,\n  begruendung: answer.begruendung ?? [],\n  zweifel: answer.zweifel ?? [],\n  verworfene_passage_ids: cited.filter(id => !allowed.has(id)),\n} }];\n"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -424,7 +425,7 @@
         ]
       ]
     },
-    "LLM der Hochschule (Fakten)": {
+    "LLM – Fakten": {
       "ai_languageModel": [
         [
           {
@@ -435,7 +436,7 @@
         ]
       ]
     },
-    "LLM der Hochschule (Begründung)": {
+    "LLM – Begründung": {
       "ai_languageModel": [
         [
           {

@@ -26,6 +26,9 @@ services:
       TZ: Europe/Berlin
       GENERIC_TIMEZONE: Europe/Berlin
       N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS: "true"
+      # Öffentliche Adresse von n8n, z. B. https://n8n.example.de/
+      # Ohne richtige Adresse leitet das Web-Formular nach dem Absenden ins Leere.
+      WEBHOOK_URL: ${N8N_PUBLIC_URL:-http://localhost:5678/}
     volumes:
       - n8n_data:/home/node/.n8n
       - ./n8n/workflows:/workflows   # für Import/Export der Workflows
