@@ -25,6 +25,11 @@ Transport: Streamable HTTP
 - list_use_cases (READ)
 - get_use_case (READ)
 - create_use_case (WRITE)
+- save_assessment (WRITE)
+- search_legal_sources (READ, RAG: hybrid vector + full-text search in the AI Act)
+- get_legal_passage (READ, exact wording by citation, e.g. "Art. 50 Abs. 1")
+
+RAG setup (German): [docs/rag.md](../docs/rag.md)
 
 ## Testing
 

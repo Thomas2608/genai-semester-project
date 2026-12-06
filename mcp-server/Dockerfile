@@ -11,7 +11,7 @@ COPY requirements.txt .
 
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY server.py database.py ./
+COPY server.py database.py rag.py ai_act_parser.py ingest_ai_act.py ./
 
 RUN useradd --create-home mcpuser
 
