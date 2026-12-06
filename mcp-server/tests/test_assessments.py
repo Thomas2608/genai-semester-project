@@ -24,7 +24,7 @@ class TestAssessments(unittest.IsolatedAsyncioTestCase):
             data = extract_data(result)
 
             self.assertEqual(data["use_case_id"], "UC-02")
-            self.assertEqual(data["risk_level"], "limited")
+            self.assertEqual(data["risk_level"], "begrenzt")
             self.assertEqual(
                 data["status"], "pending_human_review"
             )
@@ -32,6 +32,54 @@ class TestAssessments(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(
                 assessments[data["assessment_id"]], data
             )
+
+    async def test_invalid_risk_level(self):
+        async with Client(mcp) as client:
+            result = await client.call_tool(
+                "save_assessment",
+                {
+                    "use_case_id": "UC-02",
+                    "risk_level": "unklar",
+                    "findings": [],
+                    "legal_references": []
+                }
+            )
+
+            self.assertTrue(result.is_error)
+
+    async def test_assessment_with_classification(self):
+        async with Client(mcp) as client:
+            classification = extract_data(await client.call_tool(
+                "classify_use_case",
+                {"facts": {"is_ai_system": False}}
+            ))
+
+            ok = await client.call_tool(
+                "save_assessment",
+                {
+                    "use_case_id": "demo-mb-03",
+                    "risk_level": "minimal",
+                    "findings": ["Kein KI-System."],
+                    "legal_references": ["Art. 3 Nr. 1"],
+                    "classification": classification
+                }
+            )
+            self.assertFalse(ok.is_error, ok.content)
+            self.assertEqual(
+                extract_data(ok)["classification"]["risk_level"], "minimal"
+            )
+
+            mismatch = await client.call_tool(
+                "save_assessment",
+                {
+                    "use_case_id": "demo-mb-03",
+                    "risk_level": "hoch",
+                    "findings": [],
+                    "legal_references": [],
+                    "classification": classification
+                }
+            )
+            self.assertTrue(mismatch.is_error)
 
     async def test_invalid_assessment(self):
         async with Client(mcp) as client:

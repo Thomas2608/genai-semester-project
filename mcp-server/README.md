@@ -28,6 +28,8 @@ Transport: Streamable HTTP
 - save_assessment (WRITE)
 - search_legal_sources (READ, RAG: hybrid vector + full-text search in the AI Act)
 - get_legal_passage (READ, exact wording by citation, e.g. "Art. 50 Abs. 1")
+- get_legal_passages (READ, wording for several citations at once)
+- classify_use_case (READ, deterministic EU AI Act risk classification from structured facts; see [docs/classification.md](../docs/classification.md))
 
 RAG setup (German): [docs/rag.md](../docs/rag.md)
 

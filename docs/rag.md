@@ -7,7 +7,7 @@ arbeitet und jede Aussage mit einem Artikel belegt.
 ```
                  einmalig                                  bei jeder Prüfung
 ┌──────────────────────────────┐         ┌─────────────────────────────────────────────┐
-│ ingest_ai_act.py             │         │ n8n-Workflow "Compliance Radar – RAG-Prüfung" │
+│ ingest_ai_act.py             │         │ n8n-Workflow (siehe classification.md)        │
 │  EUR-Lex (DE) laden          │         │  1. get_use_case            (MCP)            │
 │  in Absätze zerlegen         │         │  2. search_legal_sources    (MCP)  ◄─ RAG    │
 │  Embeddings (Hochschul-API)  │         │  3. LLM der Hochschule: Einstufung als JSON  │
@@ -25,7 +25,7 @@ arbeitet und jede Aussage mit einem Artikel belegt.
 | `mcp-server/rag.py` | Embedding-Aufruf (OpenAI-kompatibel), Zitat-Erkennung, Ranking |
 | MCP-Tool `search_legal_sources` | sucht zu einem Text die passendsten Passagen (Vektor- + Volltextsuche) |
 | MCP-Tool `get_legal_passage` | liefert den Wortlaut zu einem Zitat, z. B. `Art. 6 Abs. 2` |
-| `n8n/workflows/compliance-radar-rag-v1.json` | Workflow: Use-Case -> Quellen -> LLM -> Prüflauf speichern |
+| `n8n/workflows/compliance-radar-classification-v1.json` | Workflow: Use-Case -> LLM-Fakten -> Regel-Engine -> Wortlaut -> Prüflauf speichern (siehe [classification.md](classification.md)) |
 
 **Embedding-Dimension:** Die Spalte `embedding` hat keine feste Dimension. Jedes
 Embedding-Modell der Hochschul-API funktioniert ohne Schema-Änderung. In
@@ -128,7 +128,8 @@ Treffern sollte `Art. 50 Abs. 1` sein. `get_legal_passage` mit
 ## Schritt 5: n8n-Workflow einrichten
 
 1. n8n öffnen -> **Workflows** -> **Create Workflow** -> oben rechts **…** ->
-   **Import from File** -> `n8n/workflows/compliance-radar-rag-v1.json`.
+   **Import from File** -> `n8n/workflows/compliance-radar-classification-v1.json`
+   (Ablauf und Einrichtung: [classification.md](classification.md)).
 2. Knoten **LLM der Hochschule** doppelklicken -> **Credential** ->
    **Create new credential** (Typ *OpenAI*):
    - **API Key**: eigener Key aus Open WebUI (`sk-…`)

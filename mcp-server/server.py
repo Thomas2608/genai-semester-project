@@ -15,6 +15,12 @@ from database import (
     fetch_passages_by_citation
 )
 import rag
+from classification import (
+    UseCaseFacts,
+    classify,
+    normalize_risk_level
+)
+from demo_use_cases import DEMO_USE_CASES, as_use_case
 
 
 # STORAGE CONFIGURATION
@@ -37,7 +43,8 @@ use_cases = {
         "company": "TechNova GmbH",
         "department": "Customer Service",
         "description": "AI answers customer inquiries."
-    }
+    },
+    **{demo["id"]: as_use_case(demo) for demo in DEMO_USE_CASES}
 }
 
 assessments = {}
@@ -124,9 +131,15 @@ def save_assessment(
     legal_references: list[str],
     model_name: str | None = None,
     input_snapshot: dict | None = None,
-    passage_ids: list[int] | None = None
+    passage_ids: list[int] | None = None,
+    classification: dict | None = None
 ) -> dict:
     """Save a preliminary compliance assessment.
+
+    risk_level must be one of: verboten, hoch, begrenzt, minimal
+    (English aliases like "high" or "limited" are normalized).
+    Pass the result of classify_use_case as classification; its
+    risk_level must then match.
 
     PostgreSQL mode requires the actual model name,
     the evaluated use case snapshot and the IDs of
@@ -135,8 +148,7 @@ def save_assessment(
     passages were used.
     """
 
-    if not risk_level.strip():
-        raise ValueError("Risk level is required")
+    risk_level = normalize_risk_level(risk_level)
 
     report = {
         "risk_level": risk_level,
@@ -144,6 +156,15 @@ def save_assessment(
         "legal_references": legal_references,
         "status": "pending_human_review"
     }
+
+    if classification is not None:
+        engine_level = classification.get("risk_level")
+        if engine_level is None or                 normalize_risk_level(engine_level) != risk_level:
+            raise ValueError(
+                "risk_level does not match the classification "
+                f"({engine_level!r})"
+            )
+        report["classification"] = classification
 
     if STORAGE_MODE == "postgres":
 
@@ -187,7 +208,33 @@ def save_assessment(
     return assessment
 
 
-# TOOL 5 - SEARCH LEGAL SOURCES (RAG)
+# TOOL 5 - CLASSIFY USE CASE (DETERMINISTIC RULES)
+
+@mcp.tool()
+def classify_use_case(
+    facts: UseCaseFacts,
+    use_case_id: str | None = None
+) -> dict:
+    """Classify an AI use case under the EU AI Act with fixed rules
+    (Art. 5 prohibited practices, Art. 6(1) + Annex I product safety
+    components incl. machinery, Art. 6(2)/(3) + Annex III, Art. 50
+    transparency). Legal status: AI Act as amended by Regulation (EU)
+    2026/1744.
+
+    Input: structured facts extracted from the use case (null = unknown).
+    Output: risk_level (verboten | hoch | begrenzt | minimal), reasons and
+    an obligations checklist with article citations, open_questions for
+    unknown facts. reason_citations can be passed to get_legal_passage
+    to load the exact wording. Same facts always give the same result.
+    """
+
+    result = classify(facts)
+    if use_case_id:
+        result = {"use_case_id": use_case_id, **result}
+    return result
+
+
+# TOOL 6 - SEARCH LEGAL SOURCES (RAG)
 
 PASSAGE_KINDS = ("article", "annex", "recital")
 
@@ -257,7 +304,7 @@ def search_legal_sources(
     return {"query": query, "mode": mode, "results": results}
 
 
-# TOOL 6 - GET LEGAL PASSAGE BY CITATION
+# TOOL 7 - GET LEGAL PASSAGE BY CITATION
 
 @mcp.tool()
 def get_legal_passage(citation: str) -> dict:
@@ -280,6 +327,48 @@ def get_legal_passage(citation: str) -> dict:
 
     return {"citation": parsed["label"] or parsed["article"],
             "passages": passages}
+
+
+# TOOL 8 - GET SEVERAL LEGAL PASSAGES (FOR classify_use_case)
+
+@mcp.tool()
+def get_legal_passages(
+    citations: list[str],
+    max_passages_per_citation: int = 3
+) -> dict:
+    """Return the exact wording for several citations at once, e.g. the
+    reason_citations of classify_use_case. Citations that are not found
+    (or not part of the AI Act text) are listed under "missing" instead
+    of raising an error.
+    """
+
+    _require_postgres()
+
+    max_passages_per_citation = max(1, min(max_passages_per_citation, 10))
+    document_id = os.environ.get("RAG_DOCUMENT_ID", rag.DEFAULT_DOCUMENT_ID)
+    found, missing = [], []
+
+    for citation in dict.fromkeys(citations):
+        try:
+            parsed = rag.normalize_citation(citation)
+        except ValueError:
+            missing.append(citation)
+            continue
+
+        passages = fetch_passages_by_citation(
+            document_id, parsed["article"], parsed["label"]
+        )
+
+        if not passages:
+            missing.append(citation)
+            continue
+
+        found.append({
+            "citation": citation,
+            "passages": passages[:max_passages_per_citation]
+        })
+
+    return {"results": found, "missing": missing}
 
 
 # SERVER START
