@@ -2,8 +2,8 @@
 
 Läuft nur mit Test-Datenbank, z. B.:
   RAG_TEST=1 MCP_STORAGE=postgres DB_HOST=... python -m unittest tests.test_legal_sources
-Vorher: db/rag-schema.sql ausführen und
-  python ingest_ai_act.py --html tests/fixtures/ai_act_sample.html
+Vorher (Testdatenbank mit Andis radar-Schema):
+  python ingest_ai_act.py --html tests/fixtures/ai_act_sample.html --celex 32024R1689 --skip-embeddings
 """
 
 import json

@@ -376,7 +376,7 @@ class TestGetLegalPassages(unittest.IsolatedAsyncioTestCase):
         import server
         calls = []
 
-        def fake_fetch(document_id, article, label):
+        def fake_fetch(source_key, article, label, version=None):
             calls.append((article, label))
             if article == "Art. 6":
                 return [{"passage_id": i, "citation_label": label}

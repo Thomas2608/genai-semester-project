@@ -260,11 +260,12 @@ def search_legal_sources(
     limit: int = 8,
     include_recitals: bool = False
 ) -> dict:
-    """Search the EU AI Act (Regulation (EU) 2024/1689, German text)
+    """Search the EU AI Act (Regulation (EU) 2024/1689 as amended by
+    Regulation (EU) 2026/1744, consolidated German text)
     for the passages most relevant to a question or use case description.
 
     Returns passages with passage_id, citation_label (e.g. "Art. 50 Abs. 1"),
-    heading and full text. Cite passages by citation_label and pass the
+    source_version and full text. Cite passages by citation_label and pass the
     passage_id values to save_assessment. Articles and annexes are searched;
     set include_recitals=true to also search the recitals (Erwägungsgründe).
     """
@@ -276,10 +277,12 @@ def search_legal_sources(
 
     limit = max(1, min(limit, 20))
     kinds = list(PASSAGE_KINDS if include_recitals else PASSAGE_KINDS[:2])
-    document_id = os.environ.get("RAG_DOCUMENT_ID", rag.DEFAULT_DOCUMENT_ID)
+    source_key, version = rag.source_key(), rag.source_version()
     candidates = limit * 3
 
-    text_hits = search_passages_by_text(document_id, query, kinds, candidates)
+    text_hits = search_passages_by_text(
+        source_key, query, kinds, candidates, version
+    )
     rankings = [[hit["passage_id"] for hit in text_hits]]
     similarity = {}
     mode = "fulltext"
@@ -287,7 +290,7 @@ def search_legal_sources(
     if rag.embeddings_configured():
         vector = rag.to_pgvector(rag.embed([query], kind="query")[0])
         vector_hits = search_passages_by_vector(
-            document_id, vector, rag.embedding_model(), kinds, candidates
+            source_key, vector, kinds, candidates, version
         )
         if vector_hits:
             mode = "hybrid"
@@ -324,9 +327,9 @@ def get_legal_passage(citation: str) -> dict:
     _require_postgres()
 
     parsed = rag.normalize_citation(citation)
-    document_id = os.environ.get("RAG_DOCUMENT_ID", rag.DEFAULT_DOCUMENT_ID)
+    source_key, version = rag.source_key(), rag.source_version()
     passages = fetch_passages_by_citation(
-        document_id, parsed["article"], parsed["label"]
+        source_key, parsed["article"], parsed["label"], version
     )
 
     if not passages:
@@ -352,7 +355,7 @@ def get_legal_passages(
     _require_postgres()
 
     max_passages_per_citation = max(1, min(max_passages_per_citation, 10))
-    document_id = os.environ.get("RAG_DOCUMENT_ID", rag.DEFAULT_DOCUMENT_ID)
+    source_key, version = rag.source_key(), rag.source_version()
     found, missing = [], []
 
     for citation in dict.fromkeys(citations):
@@ -363,7 +366,7 @@ def get_legal_passages(
             continue
 
         passages = fetch_passages_by_citation(
-            document_id, parsed["article"], parsed["label"]
+            source_key, parsed["article"], parsed["label"], version
         )
 
         if not passages:

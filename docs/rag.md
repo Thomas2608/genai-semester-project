@@ -1,5 +1,27 @@
 # RAG: Passende AI-Act-Artikel zu einem Use-Case finden
 
+> **Stand Dezember 2026: Supabase „Gen-AI“ (Andis Schema).** Import und Suche
+> nutzen jetzt Andis Tabellen `radar.source_documents` (source_key `ai-act-de`,
+> source_version = CELEX der Fassung) und `radar.source_passages`
+> (`embedding vector(1024)`). `db/rag-schema.sql` dort **nicht** ausführen.
+>
+> - Text: konsolidierte Fassung `02024R1689-20260727` (AI Act in der Fassung
+>   der VO (EU) 2026/1744, ohne Erwägungsgründe), geladen über die
+>   Cellar-Schnittstelle des Amts für Veröffentlichungen (EUR-Lex selbst
+>   blockiert Skripte). 764 Passagen.
+> - Embeddings: `gemini-embedding-001`, native Gemini-API
+>   (`batchEmbedContents`, `outputDimensionality=1024`, Task-Typ
+>   RETRIEVAL_DOCUMENT bzw. RETRIEVAL_QUERY), auf Länge 1 normiert; falsche
+>   Länge = Abbruch. Einstellungen siehe `mcp-server/.env.example`.
+> - Import: `docker compose run --rm mcp-server python ingest_ai_act.py`
+>   (wiederholbar, keine Duplikate; `--reembed` erzeugt alle Embeddings neu).
+> - Art (article/annex), Artikel und Volltextindex werden bei der Suche aus
+>   `citation_label` bzw. `original_text` berechnet, weil Andis Tabelle diese
+>   Spalten nicht hat. Die Suche nimmt die zuletzt importierte Fassung
+>   (oder `RAG_SOURCE_VERSION`).
+>
+> Die Abschnitte unten beschreiben noch das alte Schema und die Hochschul-API.
+
 Das RAG-System sorgt dafür, dass das LLM die Einstufung nicht "aus dem Kopf"
 macht, sondern mit dem echten Wortlaut der KI-Verordnung (VO (EU) 2024/1689)
 arbeitet und jede Aussage mit einem Artikel belegt.

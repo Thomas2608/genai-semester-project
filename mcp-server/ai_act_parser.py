@@ -99,12 +99,20 @@ def text_to_lines(text: str) -> list[str]:
             raw.append(line)
 
     # Aufzählungszeichen, die in eigener Tabellenzelle stehen ("a)", "1."),
-    # mit der folgenden Zeile verbinden.
+    # mit der folgenden Zeile verbinden. Ein allein stehendes "(1)" ist vor
+    # "HABEN FOLGENDE VERORDNUNG ERLASSEN" ein Erwägungsgrund und bleibt
+    # allein; danach (und in konsolidierten Fassungen ohne Erwägungsgründe)
+    # ist es die Nummer eines Absatzes.
+    preamble_end = next(
+        (n for n, l in enumerate(raw) if END_OF_PREAMBLE in l), -1
+    )
     lines: list[str] = []
     i = 0
     while i < len(raw):
         line = raw[i]
-        if (LONE_MARKER_RE.match(line) and not RECITAL_MARKER_RE.match(line)
+        in_preamble = i < preamble_end
+        if (LONE_MARKER_RE.match(line)
+                and not (in_preamble and RECITAL_MARKER_RE.match(line))
                 and i + 1 < len(raw)):
             lines.append(f"{line} {raw[i + 1]}")
             i += 2
