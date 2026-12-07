@@ -27,6 +27,10 @@ ARTICLE_RE = re.compile(r"^Artikel\s+(\d+[a-z]?)$")
 ANNEX_RE = re.compile(r"^ANHANG\s+([IVXLC]+)$")
 CHAPTER_RE = re.compile(r"^KAPITEL\s+([IVXLC]+)$")
 SECTION_RE = re.compile(r"^ABSCHNITT\s+(\d+)$")
+# Abschnitte in Anhängen: "Abschnitt A — ..." (Anhang I, VIII), "Abschnitt 1" (XI)
+ANNEX_SECTION_RE = re.compile(r"^Abschnitt\s+([A-Z]|\d+)(?:\s|$)")
+# Trennlinie für gestrichene Nummern in konsolidierten Fassungen
+SEPARATOR_RE = re.compile(r"^[—–\-_]{3,}$")
 PARAGRAPH_RE = re.compile(r"^\((\d+[a-z]?)\)\s+\S")
 NUMBER_RE = re.compile(r"^(\d+[a-z]?)\.\s+\S")
 LONE_MARKER_RE = re.compile(
@@ -95,16 +99,24 @@ def text_to_lines(text: str) -> list[str]:
     for line in text.splitlines():
         line = CONSOLIDATION_RE.sub("", line)
         line = re.sub(r"\s+", " ", line.replace("\xa0", " ")).strip()
-        if line:
+        if line and not SEPARATOR_RE.match(line):
             raw.append(line)
 
     # Aufzählungszeichen, die in eigener Tabellenzelle stehen ("a)", "1."),
-    # mit der folgenden Zeile verbinden.
+    # mit der folgenden Zeile verbinden. Ein allein stehendes "(1)" ist vor
+    # "HABEN FOLGENDE VERORDNUNG ERLASSEN" ein Erwägungsgrund und bleibt
+    # allein; danach (und in konsolidierten Fassungen ohne Erwägungsgründe)
+    # ist es die Nummer eines Absatzes.
+    preamble_end = next(
+        (n for n, l in enumerate(raw) if END_OF_PREAMBLE in l), -1
+    )
     lines: list[str] = []
     i = 0
     while i < len(raw):
         line = raw[i]
-        if (LONE_MARKER_RE.match(line) and not RECITAL_MARKER_RE.match(line)
+        in_preamble = i < preamble_end
+        if (LONE_MARKER_RE.match(line)
+                and not (in_preamble and RECITAL_MARKER_RE.match(line))
                 and i + 1 < len(raw)):
             lines.append(f"{line} {raw[i + 1]}")
             i += 2
@@ -241,6 +253,25 @@ def _emit(block: _Block, label: str, lines: list[str], out: list[Passage]):
                            block.heading, block.chapter, chunk))
 
 
+def _sections(block: _Block) -> list[tuple[str, list[str]]]:
+    """Teilt einen Anhang mit Abschnitten (z. B. Anhang VIII Abschnitt A/B/C)
+    in (Fundstellen-Präfix, Zeilen). Die Abschnittsüberschrift bleibt als
+    Einleitung am Anfang der Zeilen."""
+    if block.kind != "annex" or not any(ANNEX_SECTION_RE.match(l)
+                                        for l in block.lines):
+        return [(block.article, block.lines)]
+    parts: list[tuple[str, list[str]]] = []
+    for line in block.lines:
+        m = ANNEX_SECTION_RE.match(line)
+        if m:
+            parts.append((f"{block.article} Abschnitt {m.group(1)}", [line]))
+        elif parts:
+            parts[-1][1].append(line)
+        else:
+            parts.append((block.article, [line]))
+    return parts
+
+
 def blocks_to_passages(blocks: list[_Block]) -> list[Passage]:
     passages: list[Passage] = []
     for block in blocks:
@@ -248,34 +279,35 @@ def blocks_to_passages(blocks: list[_Block]) -> list[Passage]:
             _emit(block, block.article, block.lines, passages)
             continue
 
-        unit = "Abs." if block.kind == "article" else "Nr."
-        pattern = PARAGRAPH_RE if block.kind == "article" else NUMBER_RE
-        groups = _group(block.lines, pattern)
+        for base, block_lines in _sections(block):
+            unit = "Abs." if block.kind == "article" else "Nr."
+            pattern = PARAGRAPH_RE if block.kind == "article" else NUMBER_RE
+            groups = _group(block_lines, pattern)
 
-        if block.kind == "article" and all(k is None for k, _ in groups):
-            # Artikel ohne Absätze, z. B. Art. 3 (Begriffsbestimmungen)
-            groups = _group(block.lines, NUMBER_RE)
-            unit = "Nr."
+            if block.kind == "article" and all(k is None for k, _ in groups):
+                # Artikel ohne Absätze, z. B. Art. 3 (Begriffsbestimmungen)
+                groups = _group(block_lines, NUMBER_RE)
+                unit = "Nr."
 
-        if all(k is None for k, _ in groups):
-            _emit(block, block.article, block.lines, passages)
-            continue
-
-        intro = ""
-        for key, lines in groups:
-            if key is None:
-                # Text vor dem ersten Absatz / der ersten Nummer
-                # (z. B. "Für die Zwecke dieser Verordnung bezeichnet ...").
-                # Kurze Einleitungen werden jeder Nummer vorangestellt,
-                # damit die Passage für sich verständlich ist.
-                intro = "\n".join(lines)
-                if unit == "Abs." or len(intro) > 400:
-                    _emit(block, block.article, lines, passages)
-                    intro = ""
+            if all(k is None for k, _ in groups):
+                _emit(block, base, block_lines, passages)
                 continue
-            if unit == "Nr." and intro:
-                lines = [intro] + lines
-            _emit(block, f"{block.article} {unit} {key}", lines, passages)
+
+            intro = ""
+            for key, lines in groups:
+                if key is None:
+                    # Text vor dem ersten Absatz / der ersten Nummer
+                    # (z. B. "Für die Zwecke dieser Verordnung bezeichnet ...").
+                    # Kurze Einleitungen werden jeder Nummer vorangestellt,
+                    # damit die Passage für sich verständlich ist.
+                    intro = "\n".join(lines)
+                    if unit == "Abs." or len(intro) > 400:
+                        _emit(block, base, lines, passages)
+                        intro = ""
+                    continue
+                if unit == "Nr." and intro:
+                    lines = [intro] + lines
+                _emit(block, f"{base} {unit} {key}", lines, passages)
 
     for order, passage in enumerate(passages, start=1):
         passage.order = order

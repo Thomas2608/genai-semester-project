@@ -1,5 +1,27 @@
 # RAG: Passende AI-Act-Artikel zu einem Use-Case finden
 
+> **Stand Dezember 2026: Supabase „Gen-AI“ (Andis Schema).** Import und Suche
+> nutzen jetzt Andis Tabellen `radar.source_documents` (source_key `ai-act-de`,
+> source_version = CELEX der Fassung) und `radar.source_passages`
+> (`embedding vector(1024)`). `db/rag-schema.sql` dort **nicht** ausführen.
+>
+> - Text: konsolidierte Fassung `02024R1689-20260727` (AI Act in der Fassung
+>   der VO (EU) 2026/1744, ohne Erwägungsgründe), geladen über die
+>   Cellar-Schnittstelle des Amts für Veröffentlichungen (EUR-Lex selbst
+>   blockiert Skripte). 764 Passagen.
+> - Embeddings: `gemini-embedding-001`, native Gemini-API
+>   (`batchEmbedContents`, `outputDimensionality=1024`, Task-Typ
+>   RETRIEVAL_DOCUMENT bzw. RETRIEVAL_QUERY), auf Länge 1 normiert; falsche
+>   Länge = Abbruch. Einstellungen siehe `mcp-server/.env.example`.
+> - Import: `docker compose run --rm mcp-server python ingest_ai_act.py`
+>   (wiederholbar, keine Duplikate; `--reembed` erzeugt alle Embeddings neu).
+> - Art (article/annex), Artikel und Volltextindex werden bei der Suche aus
+>   `citation_label` bzw. `original_text` berechnet, weil Andis Tabelle diese
+>   Spalten nicht hat. Die Suche nimmt die zuletzt importierte Fassung
+>   (oder `RAG_SOURCE_VERSION`).
+>
+> Die Abschnitte unten beschreiben noch das alte Schema und die Hochschul-API.
+
 Das RAG-System sorgt dafür, dass das LLM die Einstufung nicht "aus dem Kopf"
 macht, sondern mit dem echten Wortlaut der KI-Verordnung (VO (EU) 2024/1689)
 arbeitet und jede Aussage mit einem Artikel belegt.
@@ -7,7 +29,7 @@ arbeitet und jede Aussage mit einem Artikel belegt.
 ```
                  einmalig                                  bei jeder Prüfung
 ┌──────────────────────────────┐         ┌─────────────────────────────────────────────┐
-│ ingest_ai_act.py             │         │ n8n-Workflow "Compliance Radar – RAG-Prüfung" │
+│ ingest_ai_act.py             │         │ n8n-Workflow (siehe classification.md)        │
 │  EUR-Lex (DE) laden          │         │  1. get_use_case            (MCP)            │
 │  in Absätze zerlegen         │         │  2. search_legal_sources    (MCP)  ◄─ RAG    │
 │  Embeddings (Hochschul-API)  │         │  3. LLM der Hochschule: Einstufung als JSON  │
@@ -25,7 +47,7 @@ arbeitet und jede Aussage mit einem Artikel belegt.
 | `mcp-server/rag.py` | Embedding-Aufruf (OpenAI-kompatibel), Zitat-Erkennung, Ranking |
 | MCP-Tool `search_legal_sources` | sucht zu einem Text die passendsten Passagen (Vektor- + Volltextsuche) |
 | MCP-Tool `get_legal_passage` | liefert den Wortlaut zu einem Zitat, z. B. `Art. 6 Abs. 2` |
-| `n8n/workflows/compliance-radar-rag-v1.json` | Workflow: Use-Case -> Quellen -> LLM -> Prüflauf speichern |
+| `n8n/workflows/compliance-radar-classification-v1.json` | Workflow: Use-Case -> LLM-Fakten -> Regel-Engine -> Wortlaut -> Prüflauf speichern (siehe [classification.md](classification.md)) |
 
 **Embedding-Dimension:** Die Spalte `embedding` hat keine feste Dimension. Jedes
 Embedding-Modell der Hochschul-API funktioniert ohne Schema-Änderung. In
@@ -128,7 +150,8 @@ Treffern sollte `Art. 50 Abs. 1` sein. `get_legal_passage` mit
 ## Schritt 5: n8n-Workflow einrichten
 
 1. n8n öffnen -> **Workflows** -> **Create Workflow** -> oben rechts **…** ->
-   **Import from File** -> `n8n/workflows/compliance-radar-rag-v1.json`.
+   **Import from File** -> `n8n/workflows/compliance-radar-classification-v1.json`
+   (Ablauf und Einrichtung: [classification.md](classification.md)).
 2. Knoten **LLM der Hochschule** doppelklicken -> **Credential** ->
    **Create new credential** (Typ *OpenAI*):
    - **API Key**: eigener Key aus Open WebUI (`sk-…`)

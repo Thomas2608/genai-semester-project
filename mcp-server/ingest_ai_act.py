@@ -1,5 +1,9 @@
-"""Importiert den AI Act (VO (EU) 2024/1689, deutsch) in radar.source_passages
-und erzeugt die Embeddings.
+"""Importiert den AI Act (deutsch) in Andis Supabase-Tabellen
+radar.source_documents / radar.source_passages und erzeugt die Embeddings.
+
+Standard ist die konsolidierte Fassung 02024R1689-20260727: VO (EU) 2024/1689
+in der Fassung der VO (EU) 2026/1744 (Digital Omnibus) inkl. Berichtigungen.
+Konsolidierte Fassungen enthalten keine Erwägungsgründe.
 
 Im Docker-Container (empfohlen, nutzt mcp-server/.env):
 
@@ -7,21 +11,22 @@ Im Docker-Container (empfohlen, nutzt mcp-server/.env):
 
 Lokal mit Python:
 
-    python ingest_ai_act.py                      # lädt von EUR-Lex
+    python ingest_ai_act.py                      # lädt vom Amt für Veröffentlichungen
     python ingest_ai_act.py --html ai-act.html   # gespeicherte Seite verwenden
     python ingest_ai_act.py --dry-run            # nur zerlegen und zählen, keine DB
+    python ingest_ai_act.py --celex 32024R1689   # Originalfassung 2024 (mit ErwG)
 
-Das Skript ist wiederholbar: Unveränderte Passagen behalten ihre passage_id und
-ihr Embedding. Neu eingebettet wird nur, was neu ist, sich geändert hat oder
-mit einem anderen EMBED_MODEL erstellt wurde.
+Das Skript ist wiederholbar: Dieselbe Fassung (source_key + source_version)
+wird aktualisiert statt doppelt angelegt. Unveränderte Passagen behalten
+passage_id und Embedding; eingebettet wird nur, was noch kein Embedding hat
+(oder alles mit --reembed, z. B. nach einem Wechsel des Embedding-Modells).
 """
 
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
-import os
+import re
 import sys
 from datetime import datetime, timezone
 
@@ -31,127 +36,142 @@ import rag
 from ai_act_parser import parse_html, summary
 
 
-DEFAULT_URL = (
-    "https://eur-lex.europa.eu/legal-content/DE/TXT/HTML/"
-    "?uri=CELEX:32024R1689"
-)
+DEFAULT_CELEX = "02024R1689-20260727"
 
-# Erwartete Anzahl in der Amtsblatt-Fassung 2024/1689
-EXPECTED = {"artikel": 113, "anhaenge": 13, "erwaegungsgruende": 180}
+# Maschinen-Schnittstelle (Cellar) des Amts für Veröffentlichungen der EU.
+# eur-lex.europa.eu selbst blockiert Skripte mit einem Bot-Schutz.
+CELLAR_URL = "http://publications.europa.eu/resource/celex/{celex}"
+EURLEX_URL = "https://eur-lex.europa.eu/legal-content/DE/TXT/?uri=CELEX:{celex}"
+
+# Erwartete Anzahl je Fassung (zur Kontrolle des Parsers)
+EXPECTED = {
+    "32024R1689": {"artikel": 113, "anhaenge": 13, "erwaegungsgruende": 180},
+    "02024R1689-20260727": {"artikel": 119, "anhaenge": 14,
+                            "erwaegungsgruende": 0},
+}
 
 
-def load_html(args) -> tuple[str, str]:
+def document_title(celex: str) -> str:
+    m = re.match(r"^0(\d{4})R(\d{4})-(\d{4})(\d{2})(\d{2})$", celex)
+    if m:
+        return (f"Verordnung (EU) {m.group(1)}/{int(m.group(2))} "
+                f"(KI-Verordnung / AI Act), konsolidierte Fassung vom "
+                f"{m.group(5)}.{m.group(4)}.{m.group(3)}"
+                + (" inkl. Verordnung (EU) 2026/1744 (Digital Omnibus)"
+                   if m.group(3) >= "2026" and m.group(2) == "1689" else ""))
+    return "Verordnung (EU) 2024/1689 (KI-Verordnung / AI Act)"
+
+
+def load_html(args) -> str:
     if args.html:
         with open(args.html, encoding="utf-8") as fh:
-            return fh.read(), args.url or DEFAULT_URL
+            return fh.read()
 
-    print(f"Lade {args.url} ...")
+    url = CELLAR_URL.format(celex=args.celex)
+    print(f"Lade {url} ...")
     response = httpx.get(
-        args.url,
+        url,
         timeout=120,
         follow_redirects=True,
-        headers={"User-Agent": "Mozilla/5.0 (compliance-radar ingest)",
-                 "Accept-Language": "de"},
+        headers={"Accept": "application/xhtml+xml",
+                 "Accept-Language": "deu",
+                 "User-Agent": "compliance-radar-ingest"},
     )
     response.raise_for_status()
-    if "Artikel 1" not in response.text:
+    if not re.search(r"Artikel(\s|&nbsp;|&#160;)+1\b", response.text):
         sys.exit(
-            "Die Seite enthält keinen Verordnungstext (evtl. Bot-Schutz von "
-            "EUR-Lex). Seite im Browser öffnen, mit Strg+S als 'Webseite, nur "
-            "HTML' speichern und mit --html <datei> erneut starten."
+            "Die Antwort enthält keinen Verordnungstext. Seite auf EUR-Lex im "
+            "Browser öffnen, mit Strg+S als 'Webseite, nur HTML' speichern und "
+            "mit --html <datei> erneut starten."
         )
-    return response.text, args.url
+    return response.text
 
 
-def check_counts(counts: dict) -> None:
+def check_counts(counts: dict, celex: str) -> None:
     print("Zerlegt:", json.dumps(counts, ensure_ascii=False))
-    for key, expected in EXPECTED.items():
+    for key, expected in EXPECTED.get(celex, {}).items():
         if counts.get(key) != expected:
             print(f"  Hinweis: {key} = {counts.get(key)}, erwartet {expected}. "
-                  "Bei einer konsolidierten Fassung kann das stimmen, sonst "
                   "Parser prüfen.")
 
 
-def upsert(conn, args, html: str, url: str, passages) -> None:
+def upsert_document(cur, args) -> int:
+    cur.execute("""
+        INSERT INTO radar.source_documents
+            (source_key, source_version, title, source_url,
+             language_code, retrieved_at)
+        VALUES (%s, %s, %s, %s, 'de', %s)
+        ON CONFLICT (source_key, source_version, language_code) DO UPDATE SET
+            title = EXCLUDED.title,
+            source_url = EXCLUDED.source_url,
+            retrieved_at = EXCLUDED.retrieved_at
+        RETURNING document_id
+    """, (
+        args.source_key,
+        args.celex,
+        document_title(args.celex),
+        EURLEX_URL.format(celex=args.celex),
+        datetime.now(timezone.utc),
+    ))
+    return cur.fetchone()["document_id"]
+
+
+def upsert(conn, args, passages) -> int:
+    """Schreibt Dokument und Passagen; gibt die document_id zurück."""
+
     with conn.cursor() as cur:
-        cur.execute("""
-            INSERT INTO radar.source_documents
-                (document_id, title, celex, language, source_url,
-                 retrieved_at, sha256)
-            VALUES (%s, %s, %s, 'de', %s, %s, %s)
-            ON CONFLICT (document_id) DO UPDATE SET
-                title = EXCLUDED.title,
-                celex = EXCLUDED.celex,
-                language = EXCLUDED.language,
-                source_url = EXCLUDED.source_url,
-                retrieved_at = EXCLUDED.retrieved_at,
-                sha256 = EXCLUDED.sha256
-        """, (
-            args.document_id,
-            "Verordnung (EU) 2024/1689 (KI-Verordnung / AI Act)",
-            "32024R1689",
-            url,
-            datetime.now(timezone.utc),
-            hashlib.sha256(html.encode("utf-8")).hexdigest(),
-        ))
+        document_id = upsert_document(cur, args)
 
         for p in passages:
             cur.execute("""
                 INSERT INTO radar.source_passages
-                    (document_id, passage_order, citation_label, kind,
-                     article, heading, chapter, original_text)
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                    (document_id, passage_order, citation_label, original_text)
+                VALUES (%s, %s, %s, %s)
                 ON CONFLICT (document_id, passage_order) DO UPDATE SET
                     citation_label = EXCLUDED.citation_label,
-                    kind = EXCLUDED.kind,
-                    article = EXCLUDED.article,
-                    heading = EXCLUDED.heading,
-                    chapter = EXCLUDED.chapter,
                     original_text = EXCLUDED.original_text,
                     embedding = CASE
                         WHEN (source_passages.original_text,
-                              source_passages.citation_label,
-                              coalesce(source_passages.heading, ''))
+                              source_passages.citation_label)
                              IS DISTINCT FROM
-                             (EXCLUDED.original_text,
-                              EXCLUDED.citation_label,
-                              coalesce(EXCLUDED.heading, ''))
+                             (EXCLUDED.original_text, EXCLUDED.citation_label)
                         THEN NULL ELSE source_passages.embedding END
-            """, (args.document_id, p.order, p.citation_label, p.kind,
-                  p.article, p.heading, p.chapter, p.text))
+            """, (document_id, p.order, p.citation_label, p.text))
 
         # Überzählige alte Passagen entfernen (falls der Text kürzer wurde).
         # Passagen, auf die ein gespeicherter Prüflauf verweist, bleiben.
-        cur.execute("SELECT to_regclass('radar.assessment_sources') AS t")
-        keep_referenced = (
-            "AND NOT EXISTS (SELECT 1 FROM radar.assessment_sources s "
-            "WHERE s.passage_id = p.passage_id)"
-            if cur.fetchone()["t"] else ""
-        )
-        cur.execute(f"""
+        cur.execute("""
             DELETE FROM radar.source_passages p
             WHERE p.document_id = %s AND p.passage_order > %s
-            {keep_referenced}
-        """, (args.document_id, len(passages)))
+              AND NOT EXISTS (SELECT 1 FROM radar.assessment_sources s
+                              WHERE s.passage_id = p.passage_id)
+        """, (document_id, len(passages)))
     conn.commit()
+    return document_id
 
 
-def embed_missing(conn, args) -> int:
-    model = rag.embedding_model()
-    batch_size = int(os.environ.get("EMBED_BATCH_SIZE", "32"))
+def embed_missing(conn, document_id: int, passages, reembed: bool) -> int:
+    """Bettet Passagen ohne Embedding ein (mit --reembed: alle)."""
+
+    by_order = {p.order: p for p in passages}
+    batch_size = 100
     done = 0
+
+    if reembed:
+        with conn.cursor() as cur:
+            cur.execute("UPDATE radar.source_passages SET embedding = NULL "
+                        "WHERE document_id = %s", (document_id,))
+        conn.commit()
 
     while True:
         with conn.cursor() as cur:
             cur.execute("""
-                SELECT passage_id, citation_label, heading, chapter,
-                       original_text
+                SELECT passage_id, passage_order, citation_label, original_text
                 FROM radar.source_passages
-                WHERE document_id = %s
-                  AND (embedding IS NULL OR embedding_model IS DISTINCT FROM %s)
+                WHERE document_id = %s AND embedding IS NULL
                 ORDER BY passage_order
                 LIMIT %s
-            """, (args.document_id, model, batch_size))
+            """, (document_id, batch_size))
             rows = cur.fetchall()
 
         if not rows:
@@ -159,22 +179,22 @@ def embed_missing(conn, args) -> int:
 
         texts = []
         for row in rows:
-            head = f"KI-Verordnung (EU) 2024/1689, {row['citation_label']}"
-            if row["heading"]:
-                head += f" – {row['heading']}"
-            if row["chapter"]:
-                head += f" ({row['chapter']})"
-            texts.append(f"{head}\n{row['original_text']}")
+            p = by_order.get(row["passage_order"])
+            if p is not None and p.text == row["original_text"]:
+                texts.append(p.embedding_text())
+            else:   # alte Passage, die noch von einem Prüflauf genutzt wird
+                texts.append(f"KI-Verordnung (EU) 2024/1689, "
+                             f"{row['citation_label']}\n{row['original_text']}")
 
-        vectors = rag.embed(texts, kind="passage")
+        vectors = rag.embed(texts, kind="passage")   # prüft Länge, normiert
 
         with conn.cursor() as cur:
             for row, vector in zip(rows, vectors):
                 cur.execute("""
                     UPDATE radar.source_passages
-                    SET embedding = %s::public.vector, embedding_model = %s
+                    SET embedding = %s::public.vector
                     WHERE passage_id = %s
-                """, (rag.to_pgvector(vector), model, row["passage_id"]))
+                """, (rag.to_pgvector(vector), row["passage_id"]))
         conn.commit()
 
         done += len(rows)
@@ -184,11 +204,13 @@ def embed_missing(conn, args) -> int:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--html", help="gespeicherte EUR-Lex-HTML-Datei")
-    parser.add_argument("--url", default=DEFAULT_URL)
-    parser.add_argument("--document-id",
-                        default=os.environ.get("RAG_DOCUMENT_ID",
-                                               rag.DEFAULT_DOCUMENT_ID))
+    parser.add_argument("--celex", default=DEFAULT_CELEX,
+                        help=f"CELEX-Nummer der Fassung (Standard {DEFAULT_CELEX}); "
+                             "wird als source_version gespeichert")
+    parser.add_argument("--html", help="gespeicherte HTML-Datei dieser Fassung")
+    parser.add_argument("--source-key", default=rag.source_key(),
+                        help="source_key in radar.source_documents "
+                             f"(Standard {rag.DEFAULT_SOURCE_KEY})")
     parser.add_argument("--no-recitals", action="store_true",
                         help="Erwägungsgründe nicht importieren")
     parser.add_argument("--dry-run", action="store_true",
@@ -197,11 +219,13 @@ def main() -> None:
                         help="Passagen zusätzlich als JSONL speichern")
     parser.add_argument("--skip-embeddings", action="store_true",
                         help="nur Text importieren (Volltextsuche)")
+    parser.add_argument("--reembed", action="store_true",
+                        help="alle Embeddings dieser Fassung neu erzeugen")
     args = parser.parse_args()
 
-    html, url = load_html(args)
+    html = load_html(args)
     passages = parse_html(html, include_recitals=not args.no_recitals)
-    check_counts(summary(passages))
+    check_counts(summary(passages), args.celex)
 
     if args.export:
         with open(args.export, "w", encoding="utf-8") as fh:
@@ -214,20 +238,23 @@ def main() -> None:
             print(f"  [{p.order}] {p.citation_label}: {p.text[:80]}...")
         return
 
+    if not args.skip_embeddings and not rag.embeddings_configured():
+        sys.exit("EMBED_API_KEY fehlt in der .env. Schlüssel eintragen oder "
+                 "mit --skip-embeddings nur den Text importieren.")
+
     from database import get_connection   # erst hier: braucht DB_* Variablen
 
     with get_connection() as conn:
-        upsert(conn, args, html, url, passages)
-        print(f"{len(passages)} Passagen gespeichert ({args.document_id}).")
+        document_id = upsert(conn, args, passages)
+        print(f"{len(passages)} Passagen gespeichert "
+              f"({args.source_key} / {args.celex}, document_id {document_id}).")
 
         if args.skip_embeddings:
             print("Embeddings übersprungen (--skip-embeddings).")
-        elif not rag.embeddings_configured():
-            print("EMBED_BASE_URL/EMBED_MODEL fehlen: keine Embeddings erzeugt. "
-                  "Die Suche läuft dann nur als Volltextsuche.")
         else:
-            print(f"Erzeuge Embeddings mit {rag.embedding_model()} ...")
-            count = embed_missing(conn, args)
+            print(f"Erzeuge Embeddings mit {rag.embedding_model()} "
+                  f"({rag.embedding_dimensions()} Dimensionen) ...")
+            count = embed_missing(conn, document_id, passages, args.reembed)
             print(f"Fertig: {count} Passagen neu eingebettet.")
 
 
