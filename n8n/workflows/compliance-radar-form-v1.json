@@ -1,0 +1,650 @@
+{
+  "name": "Compliance Radar – Web-Formular v1",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "KI-Compliance-Radar: Vorprüfung nach dem EU AI Act",
+        "formDescription": "Beschreibe deinen KI-Use-Case. Wir prüfen die Risikoklasse nach der KI-Verordnung und zeigen die Pflichten mit Artikeln und Fristen. Die Prüfung dauert etwa eine Minute. Ergebnis ist eine Vorprüfung, keine Rechtsberatung.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Firma",
+              "fieldType": "text",
+              "requiredField": true,
+              "placeholder": "z. B. Muster Maschinenbau GmbH"
+            },
+            {
+              "fieldLabel": "Name des KI-Use-Cases",
+              "fieldType": "text",
+              "requiredField": true,
+              "placeholder": "z. B. Optische Qualitätsprüfung per Kamera"
+            },
+            {
+              "fieldLabel": "Abteilung",
+              "fieldType": "text",
+              "requiredField": true,
+              "placeholder": "z. B. Produktion"
+            },
+            {
+              "fieldLabel": "Beschreibung",
+              "fieldType": "textarea",
+              "requiredField": true,
+              "placeholder": "Was macht die KI? Welche Daten nutzt sie? Wer arbeitet damit, wer ist betroffen? Was passiert mit dem Ergebnis?"
+            },
+            {
+              "fieldLabel": "Unsere Rolle",
+              "fieldType": "dropdown",
+              "requiredField": true,
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Anbieter: Wir entwickeln das KI-System oder verkaufen es unter unserem Namen"
+                  },
+                  {
+                    "option": "Betreiber: Wir nutzen ein zugekauftes KI-System"
+                  },
+                  {
+                    "option": "Beides"
+                  },
+                  {
+                    "option": "Weiß nicht"
+                  }
+                ]
+              }
+            },
+            {
+              "fieldLabel": "Übernimmt die KI eine Sicherheitsfunktion in einer Maschine oder einem Produkt?",
+              "fieldType": "dropdown",
+              "requiredField": true,
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Ja"
+                  },
+                  {
+                    "option": "Nein"
+                  },
+                  {
+                    "option": "Weiß nicht"
+                  }
+                ]
+              }
+            },
+            {
+              "fieldLabel": "Spricht das System direkt mit Menschen (z. B. Chatbot) oder erzeugt es Texte, Bilder oder Videos?",
+              "fieldType": "dropdown",
+              "requiredField": true,
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Ja"
+                  },
+                  {
+                    "option": "Nein"
+                  },
+                  {
+                    "option": "Weiß nicht"
+                  }
+                ]
+              }
+            },
+            {
+              "fieldLabel": "Wer ist betroffen? (z. B. Kunden, Beschäftigte, Bewerber)",
+              "fieldType": "text",
+              "requiredField": false,
+              "placeholder": "z. B. Bediener an der Maschine"
+            }
+          ]
+        },
+        "options": {
+          "path": "ki-pruefung",
+          "buttonLabel": "Prüfen",
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.3,
+      "position": [
+        0,
+        0
+      ],
+      "id": "3ec04fee-f94c-5930-8b7c-46debd4736c4",
+      "name": "Formular",
+      "webhookId": "ffff613c-0721-5a5b-8639-f0e559c0d9c5"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "1fb1eb89-871c-5ec6-b63a-20e523eeebc1",
+              "name": "firma",
+              "value": "={{ $('Formular').first().json[\"Firma\"] ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "e82a3e12-e6f0-59b3-b801-590dc42d2ecb",
+              "name": "name",
+              "value": "={{ $('Formular').first().json[\"Name des KI-Use-Cases\"] ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "21ef2ff9-9de8-51b1-905a-885bd9c1efae",
+              "name": "abteilung",
+              "value": "={{ $('Formular').first().json[\"Abteilung\"] ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "434cdee1-d4ff-5010-88c6-75fc3321a8e0",
+              "name": "beschreibung",
+              "value": "={{ $('Formular').first().json[\"Beschreibung\"] ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "42693d12-1885-577f-8132-d3adda501a32",
+              "name": "rolle",
+              "value": "={{ $('Formular').first().json[\"Unsere Rolle\"] ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "6b43a2a5-e0a7-5476-b58e-c84d1e3d01a2",
+              "name": "sicherheitsfunktion",
+              "value": "={{ $('Formular').first().json[\"Übernimmt die KI eine Sicherheitsfunktion in einer Maschine oder einem Produkt?\"] ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "48d3ac9a-52d6-5726-8c64-c3ad90cf95ae",
+              "name": "interaktion_oder_generierung",
+              "value": "={{ $('Formular').first().json[\"Spricht das System direkt mit Menschen (z. B. Chatbot) oder erzeugt es Texte, Bilder oder Videos?\"] ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "e09e1790-b939-573b-9edd-3557848d3c40",
+              "name": "betroffene_personen",
+              "value": "={{ $('Formular').first().json[\"Wer ist betroffen? (z. B. Kunden, Beschäftigte, Bewerber)\"] ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "c0c29dca-5f38-5d44-b6bc-59a7ea091060",
+              "name": "model_name",
+              "value": "gemini-2.5-flash",
+              "type": "string"
+            },
+            {
+              "id": "48aa924a-e886-55dc-9b98-bff2650fac91",
+              "name": "max_absaetze_pro_zitat",
+              "value": 3,
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        0
+      ],
+      "id": "c7cbd0fb-5971-5c58-9a19-356806e43eda",
+      "name": "Eingabe"
+    },
+    {
+      "parameters": {
+        "endpointUrl": "http://mcp-server:8000/mcp",
+        "tool": {
+          "__rl": true,
+          "mode": "id",
+          "value": "create_use_case"
+        },
+        "inputMode": "json",
+        "jsonInput": "={{ { \"name\": $json.name, \"company\": $json.firma, \"department\": $json.abteilung, \"description\": $json.beschreibung, \"intake_answers\": { \"rolle\": $json.rolle, \"sicherheitsfunktion\": $json.sicherheitsfunktion, \"interaktion_oder_generierung\": $json.interaktion_oder_generierung, \"betroffene_personen\": $json.betroffene_personen } } }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.mcpClient",
+      "typeVersion": 1.1,
+      "position": [
+        440,
+        0
+      ],
+      "id": "4a5e0e55-dd95-5f66-98f5-680f08243dc1",
+      "name": "Use-Case anlegen"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Ergebnis eines MCP-Aufrufs auslesen (Text-JSON oder structuredContent)\nfunction mcpResult(json) {\n  if (json.error) throw new Error('MCP-Fehler: ' + JSON.stringify(json.error));\n  if (json.structuredContent) return json.structuredContent.result ?? json.structuredContent;\n  const text = json.content?.find(c => c.type === 'text')?.text;\n  if (json.isError) throw new Error('MCP-Fehler: ' + text);\n  return typeof text === 'string' ? JSON.parse(text) : text;\n}\n\nconst useCase = mcpResult($input.first().json);\nreturn [{ json: { use_case: useCase, use_case_text: JSON.stringify(useCase, null, 2) } }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        0
+      ],
+      "id": "6fe870db-44c9-5f0b-9e78-0d27fc10460d",
+      "name": "Use-Case aufbereiten"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Use-Case:\n{{ $json.use_case_text }}",
+        "messages": {
+          "messageValues": [
+            {
+              "message": "Du extrahierst Fakten zu einem KI-Use-Case für eine Vorprüfung nach der KI-Verordnung (EU) 2024/1689. Du stufst NICHT ein; das macht danach eine feste Regel-Engine.\n\nRegeln:\n- Nutze nur, was in Beschreibung und Intake-Antworten steht. Nichts erfinden.\n- Ist etwas eindeutig nicht der Fall, setze false bzw. eine leere Liste. Ist es unklar, setze null.\n- Nutze genau die Feldnamen und erlaubten Werte unten.\n- Antworte NUR mit einem JSON-Objekt ohne weiteren Text. Es hat zwei Schlüssel: \"facts\" (Objekt: Feldname -> Wert) und \"begruendung\" (Objekt: Feldname -> kurzer Beleg aus dem Text).\n\nFelder:\n- is_ai_system (true/false, null): KI-System nach Art. 3 Nr. 1: maschinengestützt, mit gewisser Autonomie, leitet aus Eingaben Vorhersagen, Inhalte, Empfehlungen oder Entscheidungen ab (z. B. ML-Modell). Reine Wenn-dann-Regeln oder klassische Statistik: false.\n- role (\"provider\"|\"deployer\"|\"both\", null): provider = Anbieter (entwickelt das System oder bringt es unter eigenem Namen in Verkehr, z. B. Maschinenbauer mit KI in eigener Maschine); deployer = Betreiber (nutzt ein fremdes System in eigener Verantwortung); both = beides.\n- military_or_defence_only (true/false, null): Ausschließlich für militärische, Verteidigungs- oder nationale Sicherheitszwecke (Art. 2 Abs. 3).\n- research_only (true/false, null): Ausschließlich wissenschaftliche Forschung/Entwicklung, noch nicht in Verkehr gebracht oder in Betrieb genommen (Art. 2 Abs. 6, 8).\n- manipulative_techniques (true/false, null): Unterschwellige, manipulative oder täuschende Techniken, die das Verhalten wesentlich verzerren und erheblichen Schaden verursachen können (Art. 5 Abs. 1 Buchst. a).\n- exploits_vulnerabilities (true/false, null): Nutzt Schwächen wegen Alter, Behinderung oder sozialer/wirtschaftlicher Lage aus, mit erheblichem Schaden (Buchst. b).\n- intimate_imagery_without_consent (true/false, null): Erzeugt/manipuliert realistische intime oder sexuell explizite Darstellungen identifizierbarer Personen ohne deren Einwilligung (Buchst. ba).\n- child_sexual_abuse_material (true/false, null): Erzeugt/manipuliert Darstellungen sexuellen Kindesmissbrauchs (Buchst. bb).\n- social_scoring (true/false, null): Bewertet Personen nach Sozialverhalten/Persönlichkeit mit nachteiliger Behandlung in anderen Zusammenhängen (Buchst. c).\n- crime_prediction_by_profiling (true/false, null): Sagt Straftaten einzelner Personen allein aufgrund von Profiling oder Persönlichkeitsmerkmalen vorher (Buchst. d).\n- untargeted_facial_scraping (true/false, null): Ungezieltes Auslesen von Gesichtsbildern aus Internet/Videoüberwachung für Gesichtserkennungsdatenbanken (Buchst. e).\n- emotion_recognition (true/false, null): Erkennt oder leitet Emotionen/Absichten natürlicher Personen aus biometrischen Daten ab (Mimik, Stimme, Gestik). Müdigkeit oder Schmerz allein sind keine Emotionen.\n- emotion_recognition_setting (\"workplace\"|\"education\"|\"other\", null): Wo die Emotionserkennung eingesetzt wird: Arbeitsplatz, Bildungseinrichtung oder anderswo (Buchst. f).\n- emotion_recognition_medical_or_safety (true/false, null): Emotionserkennung dient ausschließlich medizinischen oder Sicherheitsgründen (Ausnahme in Buchst. f).\n- biometric_categorisation (true/false, null): Ordnet Personen anhand biometrischer Daten Kategorien zu.\n- biometric_categorisation_sensitive_traits (true/false, null): Die biometrische Kategorisierung leitet Rasse, politische Meinung, Gewerkschaftszugehörigkeit, religiöse/weltanschauliche Überzeugung, Sexualleben oder sexuelle Orientierung ab (Buchst. g).\n- remote_biometric_identification (true/false, null): Identifiziert Personen aus der Ferne biometrisch (Abgleich mit Datenbank). Reine Verifizierung (Ausweis/Zutritt 1:1) zählt nicht.\n- realtime_rbi_public_law_enforcement (true/false, null): Biometrische Echtzeit-Fernidentifizierung in öffentlich zugänglichen Räumen zur Strafverfolgung (Buchst. h).\n- safety_component_or_product (true/false, null): Die KI ist Sicherheitsbauteil eines Produkts (erfüllt eine Sicherheitsfunktion oder ihr Ausfall gefährdet Gesundheit/Sicherheit, Art. 3 Nr. 14) oder selbst ein solches Produkt. KI nur für Qualität, Wartungsplanung oder Effizienz: false.\n- product_legislation (Liste aus \"machinery\"|\"toys\"|\"recreational_craft\"|\"lifts\"|\"atex\"|\"radio_equipment\"|\"pressure_equipment\"|\"cableways\"|\"ppe\"|\"gas_appliances\"|\"medical_devices\"|\"in_vitro_diagnostics\"|\"civil_aviation_security\"|\"two_three_wheel_vehicles\"|\"agricultural_forestry_vehicles\"|\"marine_equipment\"|\"rail\"|\"motor_vehicles\"|\"civil_aviation\", null): Produktrecht nach Anhang I, unter das das Produkt fällt, z. B. ['machinery'] für Maschinen.\n- third_party_conformity_assessment (true/false, null): Das Produktrecht verlangt für das Produkt eine Konformitätsbewertung durch Dritte (notifizierte Stelle).\n- ml_safety_function (true/false, null): Sicherheitsbauteil/eingebettetes System mit ganz oder teilweise selbstentwickelndem Verhalten (maschinelles Lernen), das Sicherheitsfunktionen gewährleistet (Maschinenverordnung Anhang I Teil A Nr. 5/6).\n- annex_iii (Liste aus \"1a\"|\"1b\"|\"1c\"|\"2\"|\"3a\"|\"3b\"|\"3c\"|\"3d\"|\"4a\"|\"4b\"|\"5a\"|\"5b\"|\"5c\"|\"5d\"|\"6a\"|\"6b\"|\"6c\"|\"6d\"|\"6e\"|\"7a\"|\"7b\"|\"7c\"|\"7d\"|\"8a\"|\"8b\", null): Zutreffende Punkte aus Anhang III, z. B. '4a' (Recruiting), '4b' (Leistungs-/Verhaltensüberwachung von Beschäftigten, Entscheidungen im Arbeitsverhältnis), '2' (Sicherheitsbauteil kritischer Infrastruktur), '5b' (Bonität). Leere Liste = keiner.\n- art_6_3_exception (\"narrow_procedural_task\"|\"improves_human_result\"|\"detects_patterns_without_replacing\"|\"preparatory_task\", null): Nur bei Anhang III: Ausnahme nach Art. 6 Abs. 3, wenn kein erhebliches Risiko besteht: narrow_procedural_task, improves_human_result, detects_patterns_without_replacing, preparatory_task. null = keine Ausnahme.\n- profiling_of_persons (true/false, null): Das System erstellt Profile natürlicher Personen (Art. 4 Nr. 4 DSGVO), z. B. Bewertung von Leistung, Verhalten, Zuverlässigkeit.\n- interacts_with_persons (true/false, null): Interagiert direkt mit natürlichen Personen (z. B. Chatbot, Sprachassistent).\n- ai_interaction_obvious (true/false, null): Für eine verständige Person ist offensichtlich, dass sie mit einer KI interagiert.\n- generates_synthetic_content (true/false, null): Erzeugt synthetische Audio-, Bild-, Video- oder Textinhalte (generative KI).\n- deepfake (true/false, null): Erzeugt/manipuliert Bild-, Ton- oder Videoinhalte, die echten Personen, Orten oder Ereignissen ähneln und echt wirken.\n- public_interest_text (true/false, null): Erzeugt Texte, die veröffentlicht werden, um die Öffentlichkeit über Angelegenheiten von öffentlichem Interesse zu informieren.\n- editorial_responsibility (true/false, null): Solche Texte werden von Menschen geprüft und eine Person/Stelle trägt die redaktionelle Verantwortung.\n- used_at_workplace (true/false, null): Das System wird am Arbeitsplatz eingesetzt bzw. betrifft Beschäftigte.\n- public_body_or_public_service (true/false, null): Betreiber ist öffentliche Stelle oder private Stelle, die öffentliche Dienste erbringt (Art. 27)."
+            }
+          ]
+        },
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        880,
+        0
+      ],
+      "id": "ae22587f-d104-5b9b-850e-3b6ffd9f31ed",
+      "name": "Fakten extrahieren (LLM)"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "gemini-2.5-flash"
+        },
+        "responsesApiEnabled": false,
+        "options": {
+          "temperature": 0
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        880,
+        220
+      ],
+      "id": "ff14b959-4c57-58a8-8de0-fdd603f851ca",
+      "name": "LLM – Fakten"
+    },
+    {
+      "parameters": {
+        "jsCode": "// JSON aus einer LLM-Antwort holen (auch mit ```json ... ```)\nfunction parseLlmJson(raw) {\n  const s = String(raw ?? '');\n  try {\n    return JSON.parse(s.slice(s.indexOf('{'), s.lastIndexOf('}') + 1));\n  } catch (e) {\n    throw new Error('LLM hat kein gültiges JSON geliefert: ' + s.slice(0, 300));\n  }\n}\n\nconst ALLOWED = new Set([\"is_ai_system\", \"role\", \"military_or_defence_only\", \"research_only\", \"manipulative_techniques\", \"exploits_vulnerabilities\", \"intimate_imagery_without_consent\", \"child_sexual_abuse_material\", \"social_scoring\", \"crime_prediction_by_profiling\", \"untargeted_facial_scraping\", \"emotion_recognition\", \"emotion_recognition_setting\", \"emotion_recognition_medical_or_safety\", \"biometric_categorisation\", \"biometric_categorisation_sensitive_traits\", \"remote_biometric_identification\", \"realtime_rbi_public_law_enforcement\", \"safety_component_or_product\", \"product_legislation\", \"third_party_conformity_assessment\", \"ml_safety_function\", \"annex_iii\", \"art_6_3_exception\", \"profiling_of_persons\", \"interacts_with_persons\", \"ai_interaction_obvious\", \"generates_synthetic_content\", \"deepfake\", \"public_interest_text\", \"editorial_responsibility\", \"used_at_workplace\", \"public_body_or_public_service\"]);\nconst answer = parseLlmJson($input.first().json.text);\nconst raw = answer.facts ?? answer;\nconst facts = {};\nconst ignored = [];\nfor (const [key, value] of Object.entries(raw)) {\n  if (ALLOWED.has(key)) facts[key] = value; else ignored.push(key);\n}\n// Rolle aus dem Formular (falls vorhanden) geht vor\nconst ROLES = { 'Anbieter': 'provider', 'Betreiber': 'deployer', 'Beides': 'both' };\nconst formRole = ROLES[String($('Eingabe').first().json.rolle ?? '').split(' ')[0]];\nif (formRole) facts.role = formRole;\nconst useCase = $('Use-Case aufbereiten').first().json.use_case;\nreturn [{ json: { use_case: useCase, facts, fakten_belege: answer.begruendung ?? {}, ignorierte_felder: ignored } }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        0
+      ],
+      "id": "0d9a0553-eeac-53b8-85c7-64d5e8f5ddac",
+      "name": "Fakten prüfen"
+    },
+    {
+      "parameters": {
+        "endpointUrl": "http://mcp-server:8000/mcp",
+        "tool": {
+          "__rl": true,
+          "mode": "id",
+          "value": "classify_use_case"
+        },
+        "inputMode": "json",
+        "jsonInput": "={{ { \"use_case_id\": $json.use_case.id, \"facts\": $json.facts } }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.mcpClient",
+      "typeVersion": 1.1,
+      "position": [
+        1420,
+        0
+      ],
+      "id": "19343e5b-4fa2-5595-8917-0da8dc40fc53",
+      "name": "Einstufen (Regel-Engine)"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Ergebnis eines MCP-Aufrufs auslesen (Text-JSON oder structuredContent)\nfunction mcpResult(json) {\n  if (json.error) throw new Error('MCP-Fehler: ' + JSON.stringify(json.error));\n  if (json.structuredContent) return json.structuredContent.result ?? json.structuredContent;\n  const text = json.content?.find(c => c.type === 'text')?.text;\n  if (json.isError) throw new Error('MCP-Fehler: ' + text);\n  return typeof text === 'string' ? JSON.parse(text) : text;\n}\n\nreturn [{ json: { classification: mcpResult($input.first().json) } }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1640,
+        0
+      ],
+      "id": "576302a0-bd81-5b12-a37f-69fee1d7eec0",
+      "name": "Ergebnis lesen"
+    },
+    {
+      "parameters": {
+        "endpointUrl": "http://mcp-server:8000/mcp",
+        "tool": {
+          "__rl": true,
+          "mode": "id",
+          "value": "get_legal_passages"
+        },
+        "inputMode": "json",
+        "jsonInput": "={{ { \"citations\": $json.classification.reason_citations, \"max_passages_per_citation\": $('Eingabe').first().json.max_absaetze_pro_zitat } }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.mcpClient",
+      "typeVersion": 1.1,
+      "position": [
+        1860,
+        0
+      ],
+      "id": "cb7b8189-8c27-5ffd-a036-564d35d833c9",
+      "name": "Wortlaut laden (RAG)",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Ergebnis eines MCP-Aufrufs auslesen (Text-JSON oder structuredContent)\nfunction mcpResult(json) {\n  if (json.error) throw new Error('MCP-Fehler: ' + JSON.stringify(json.error));\n  if (json.structuredContent) return json.structuredContent.result ?? json.structuredContent;\n  const text = json.content?.find(c => c.type === 'text')?.text;\n  if (json.isError) throw new Error('MCP-Fehler: ' + text);\n  return typeof text === 'string' ? JSON.parse(text) : text;\n}\n\nconst classification = $('Ergebnis lesen').first().json.classification;\n// RAG ist optional: Ohne Datenbank (MCP_STORAGE=memory) läuft es ohne Wortlaut weiter\nlet wording = { results: [], missing: classification.reason_citations };\nlet ragError = null;\ntry { wording = mcpResult($input.first().json); } catch (e) { ragError = e.message; }\nconst passages = (wording.results ?? []).flatMap(r => r.passages);\nconst context = passages.map(p =>\n  `[passage_id=${p.passage_id}] ${p.citation_label} – ${p.heading ?? ''}\\n${p.text}`\n).join('\\n\\n---\\n\\n');\nconst facts = $('Fakten prüfen').first().json;\nreturn [{ json: {\n  use_case: facts.use_case,\n  facts: facts.facts,\n  classification,\n  classification_text: JSON.stringify({\n    risk_level: classification.risk_level, reasons: classification.reasons,\n    obligations: classification.obligations, open_questions: classification.open_questions,\n    notes: classification.notes }, null, 2),\n  context: context || '(kein Wortlaut verfügbar)',\n  passage_ids: passages.map(p => p.passage_id),\n  fehlende_zitate: wording.missing ?? [],\n  rag_fehler: ragError,\n} }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2080,
+        0
+      ],
+      "id": "32239994-f6ad-5179-abb9-d3f280cc9017",
+      "name": "Kontext bauen"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Use-Case:\n{{ JSON.stringify($json.use_case, null, 2) }}\n\nExtrahierte Fakten:\n{{ JSON.stringify($json.facts, null, 2) }}\n\nErgebnis der Regel-Engine:\n{{ $json.classification_text }}\n\nWortlaut (KI-Verordnung):\n{{ $json.context }}",
+        "messages": {
+          "messageValues": [
+            {
+              "message": "Du schreibst die Begründung zu einer Vorprüfung nach der KI-Verordnung (EU) 2024/1689 für einen Maschinenbauer. Die Risikoklasse und die Pflichten hat eine feste Regel-Engine bestimmt; du änderst sie NICHT. Du erstellst kein Rechtsgutachten; ein Mensch prüft das Ergebnis.\n\nRegeln:\n- Erkläre in 3 bis 6 kurzen Sätzen, warum die Regel-Engine zu diesem Ergebnis kommt, und belege jeden Satz mit dem Wortlaut der mitgelieferten Passagen.\n- Zitiere nur citation_label und passage_id aus den Passagen. Gibt es keine Passagen, stütze dich auf die Zitate der Regel-Engine.\n- Weise auf Fakten hin, die im Use-Case widersprüchlich oder dünn belegt sind.\n- Hinweis: Die Passagen sind der Originaltext von 2024. Die Regel-Engine nutzt den Stand nach VO (EU) 2026/1744 (z. B. Maschinen jetzt Anhang I Abschnitt B, neue Fristen). Bei Abweichungen gilt die Regel-Engine.\n- Antworte NUR mit einem JSON-Objekt ohne weiteren Text, mit den Schlüsseln \"begruendung\" (Liste kurzer Sätze mit Zitat), \"passage_ids\" (Liste der genutzten passage_id-Zahlen) und \"zweifel\" (Liste, kann leer sein)."
+            }
+          ]
+        },
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        2300,
+        0
+      ],
+      "id": "f164eb12-ba6e-57ad-924f-a06ab129b3de",
+      "name": "Begründung schreiben (LLM)"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "gemini-2.5-flash"
+        },
+        "responsesApiEnabled": false,
+        "options": {
+          "temperature": 0
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        2300,
+        220
+      ],
+      "id": "68a60131-4c4c-535a-a620-3bab9bc89aa1",
+      "name": "LLM – Begründung"
+    },
+    {
+      "parameters": {
+        "jsCode": "// JSON aus einer LLM-Antwort holen (auch mit ```json ... ```)\nfunction parseLlmJson(raw) {\n  const s = String(raw ?? '');\n  try {\n    return JSON.parse(s.slice(s.indexOf('{'), s.lastIndexOf('}') + 1));\n  } catch (e) {\n    throw new Error('LLM hat kein gültiges JSON geliefert: ' + s.slice(0, 300));\n  }\n}\n\nconst answer = parseLlmJson($input.first().json.text);\nconst ctx = $('Kontext bauen').first().json;\nconst settings = $('Eingabe').first().json;\nconst c = ctx.classification;\nconst allowed = new Set(ctx.passage_ids);\n// Nur Quellen übernehmen, die wirklich geladen wurden (keine erfundenen Zitate)\nconst cited = (answer.passage_ids ?? []).map(Number);\nconst passageIds = [...new Set([...ctx.passage_ids, ...cited.filter(id => allowed.has(id))])];\nconst findings = [\n  ...c.reasons.map(r => `${r.text} (${r.citation})`),\n  ...(answer.begruendung ?? []),\n  ...c.obligations.map(o => `Pflicht (${o.addressee}, ab ${o.applies_from}): ${o.obligation} (${o.citation})`),\n  ...c.open_questions.map(q => `Offene Frage: ${q}`),\n  ...(answer.zweifel ?? []).map(z => `Zweifel: ${z}`),\n];\nreturn [{ json: {\n  use_case_id: ctx.use_case.id,\n  risk_level: c.risk_level,\n  findings,\n  legal_references: c.citations,\n  model_name: settings.model_name,\n  input_snapshot: { ...ctx.use_case, extracted_facts: ctx.facts },\n  passage_ids: passageIds,\n  classification: c,\n  begruendung: answer.begruendung ?? [],\n  zweifel: answer.zweifel ?? [],\n  verworfene_passage_ids: cited.filter(id => !allowed.has(id)),\n} }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2620,
+        0
+      ],
+      "id": "738df6a9-b4f7-590c-a5ff-945afe9c0726",
+      "name": "Antwort prüfen"
+    },
+    {
+      "parameters": {
+        "endpointUrl": "http://mcp-server:8000/mcp",
+        "tool": {
+          "__rl": true,
+          "mode": "id",
+          "value": "save_assessment"
+        },
+        "inputMode": "json",
+        "jsonInput": "={{ { use_case_id: $json.use_case_id, risk_level: $json.risk_level, findings: $json.findings, legal_references: $json.legal_references, model_name: $json.model_name, input_snapshot: $json.input_snapshot, passage_ids: $json.passage_ids, classification: $json.classification } }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.mcpClient",
+      "typeVersion": 1.1,
+      "position": [
+        2840,
+        0
+      ],
+      "id": "b0029a4e-6028-5c3a-9c09-c4d1ae85361e",
+      "name": "Prüfung speichern",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Ergebnis eines MCP-Aufrufs auslesen (Text-JSON oder structuredContent)\nfunction mcpResult(json) {\n  if (json.error) throw new Error('MCP-Fehler: ' + JSON.stringify(json.error));\n  if (json.structuredContent) return json.structuredContent.result ?? json.structuredContent;\n  const text = json.content?.find(c => c.type === 'text')?.text;\n  if (json.isError) throw new Error('MCP-Fehler: ' + text);\n  return typeof text === 'string' ? JSON.parse(text) : text;\n}\n\nconst a = $('Antwort prüfen').first().json;\nconst c = a.classification;\nlet saved = null;\ntry { saved = mcpResult($input.first().json); } catch (e) { saved = { error: e.message }; }\nconst esc = s => String(s ?? '').replace(/[&<>\"']/g, ch =>\n  ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' })[ch]);\nconst COLORS = { verboten: '#b42318', hoch: '#c4320a', begrenzt: '#b54708', minimal: '#027a48' };\nconst BG = { verboten: '#fef3f2', hoch: '#fff6ed', begrenzt: '#fffaeb', minimal: '#ecfdf3' };\nconst color = COLORS[c.risk_level] ?? '#344054';\nconst date = d => d ? d.split('-').reverse().join('.') : '';\nconst list = items => items.length ? '<ul>' + items.map(i => `<li>${i}</li>`).join('') + '</ul>' : '<p class=\"muted\">–</p>';\n\nconst reasons = c.reasons.length\n  ? list(c.reasons.map(r => `${esc(r.text)} <span class=\"cite\">${esc(r.citation)}</span>`))\n  : '<p>Keine Regel für verbotene Praktiken (Art. 5), Hochrisiko (Art. 6) oder Transparenzpflichten (Art. 50) trifft auf die angegebenen Fakten zu.</p>';\nconst why = list(a.begruendung.map(esc));\nconst rows = c.obligations.map(o => `<tr><td>${esc(o.obligation)}</td>\n  <td><span class=\"cite\">${esc(o.citation)}</span></td><td>${esc(o.addressee)}</td><td>${date(o.applies_from)}</td></tr>`).join('');\nconst duties = rows ? `<table><thead><tr><th>Pflicht</th><th>Fundstelle</th><th>Wer</th><th>ab</th></tr></thead><tbody>${rows}</tbody></table>` : '<p class=\"muted\">–</p>';\nconst open = list(c.open_questions.map(q => esc(q.replace(/\\s*\\(Feld [a-z_0-9]+\\)\\.?/, ''))));\nconst notes = list([...c.notes, ...a.zweifel].map(esc));\nconst savedText = saved?.error ? `Nicht gespeichert: ${esc(saved.error)}`\n  : `Gespeichert als Prüflauf ${esc(saved?.run_id ?? saved?.assessment_id ?? '')}, Status: zur menschlichen Prüfung.`;\n\nconst html = `<!DOCTYPE html><html lang=\"de\"><head><meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>KI-Vorprüfung: ${esc(c.risk_label)}</title>\n<style>\n body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#101828;background:#f9fafb;margin:0;padding:24px;line-height:1.5}\n main{max-width:880px;margin:0 auto;background:#fff;border:1px solid #eaecf0;border-radius:12px;padding:28px}\n h1{font-size:20px;margin:0 0 4px} h2{font-size:16px;margin:28px 0 8px}\n .muted{color:#667085;font-size:14px}\n .badge{margin:20px 0;padding:18px 20px;border-radius:10px;border:2px solid ${color};background:${BG[c.risk_level] ?? '#f2f4f7'}}\n .badge .level{font-size:28px;font-weight:700;color:${color};text-transform:uppercase;letter-spacing:.04em}\n .badge .label{font-size:15px}\n .cite{white-space:normal;display:inline-block;font-size:13px;color:#344054;background:#f2f4f7;border-radius:4px;padding:1px 6px}\n table{width:100%;border-collapse:collapse;font-size:14px} th,td{text-align:left;padding:8px 6px;border-bottom:1px solid #eaecf0;vertical-align:top}\n th{color:#475467;font-weight:600} li{margin:4px 0}\n .warn{background:#fffaeb;border:1px solid #fedf89;border-radius:8px;padding:10px 12px;font-size:14px}\n footer{margin-top:28px;font-size:13px;color:#667085}\n</style></head><body><main>\n<h1>${esc(a.input_snapshot.name)}</h1>\n<div class=\"muted\">${esc(a.input_snapshot.company)} · ${esc(a.input_snapshot.department)}</div>\n<div class=\"badge\"><div class=\"level\">${esc(c.risk_level)}</div><div class=\"label\">${esc(c.risk_label)}</div></div>\n${c.complete ? '' : '<p class=\"warn\">Einige Fakten sind unklar. Das Ergebnis kann sich ändern, wenn die offenen Fragen unten beantwortet sind.</p>'}\n<h2>Warum?</h2>${reasons}\n<h2>Begründung mit Gesetzestext</h2>${why}\n<h2>Pflichten-Checkliste</h2>${duties}\n<h2>Offene Fragen</h2>${open}\n<h2>Hinweise</h2>${notes}\n<footer>${esc(c.disclaimer)} Rechtsstand: ${esc(c.rules_version)}.<br>${savedText}</footer>\n</main></body></html>`;\nreturn [{ json: { html } }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3100,
+        0
+      ],
+      "id": "94220a7e-2b96-52bf-bc66-8434d6b53861",
+      "name": "Ergebnisseite bauen"
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "respondWith": "showText",
+        "responseText": "={{ $json.html }}"
+      },
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.3,
+      "position": [
+        3320,
+        0
+      ],
+      "id": "a0550453-5bb4-50df-bbb3-69c9d4e775f6",
+      "name": "Ergebnisseite",
+      "webhookId": "891f0a89-433f-546c-bfa9-12948796485b"
+    }
+  ],
+  "connections": {
+    "Formular": {
+      "main": [
+        [
+          {
+            "node": "Eingabe",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Eingabe": {
+      "main": [
+        [
+          {
+            "node": "Use-Case anlegen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Use-Case anlegen": {
+      "main": [
+        [
+          {
+            "node": "Use-Case aufbereiten",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Use-Case aufbereiten": {
+      "main": [
+        [
+          {
+            "node": "Fakten extrahieren (LLM)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fakten extrahieren (LLM)": {
+      "main": [
+        [
+          {
+            "node": "Fakten prüfen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fakten prüfen": {
+      "main": [
+        [
+          {
+            "node": "Einstufen (Regel-Engine)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Einstufen (Regel-Engine)": {
+      "main": [
+        [
+          {
+            "node": "Ergebnis lesen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ergebnis lesen": {
+      "main": [
+        [
+          {
+            "node": "Wortlaut laden (RAG)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wortlaut laden (RAG)": {
+      "main": [
+        [
+          {
+            "node": "Kontext bauen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Kontext bauen": {
+      "main": [
+        [
+          {
+            "node": "Begründung schreiben (LLM)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Begründung schreiben (LLM)": {
+      "main": [
+        [
+          {
+            "node": "Antwort prüfen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Antwort prüfen": {
+      "main": [
+        [
+          {
+            "node": "Prüfung speichern",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prüfung speichern": {
+      "main": [
+        [
+          {
+            "node": "Ergebnisseite bauen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ergebnisseite bauen": {
+      "main": [
+        [
+          {
+            "node": "Ergebnisseite",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LLM – Fakten": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Fakten extrahieren (LLM)",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LLM – Begründung": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Begründung schreiben (LLM)",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false
+}
